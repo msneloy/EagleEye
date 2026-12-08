@@ -35,8 +35,10 @@ extract the ESP32 flash can recover the SD key, Wi-Fi password, and TLS private
 key. This protects a card removed by itself, not a stolen or physically
 accessed camera.
 
-WAN access is restricted in firmware: after DHCP, the device removes its IPv4
-gateway and DNS entry, IPv6 is disabled, and HTTPS handlers accept peers only
+WAN access is restricted in firmware: DHCP stays active so the router can
+maintain the lease, while an inactive AP network interface is kept as the
+default route sink. Off-subnet traffic, including DNS requests to the router,
+has no usable route. IPv6 is disabled, and HTTPS handlers accept peers only
 from the directly connected local subnet. The setup AP has no upstream
 connection. Keep a DHCP reservation for the camera so its address remains
 stable. Cross-subnet access is not configured.
@@ -115,16 +117,20 @@ passwords. Keep the ignored `src/cred.h` as a recovery default; the browser
 credential form stores later changes in NVS. The setup AP password is private
 configuration in that same ignored file. Wi-Fi requires WPA2 or stronger.
 
-The authenticated board serves HTTPS on port 443 and its secure video stream on
-port 8443:
+The authenticated board serves HTTPS on port 443. The dashboard, live stream,
+and recording playback share that HTTPS origin so browsers do not need to trust
+a second TLS listener on another port:
 
 | URL | Result |
 | --- | --- |
 | `/` | Flight-deck page, telemetry, card controls, Wi-Fi setup, and OTA upload |
-| `/stats` | System and storage telemetry JSON |
+| `/stats` | Per-core and average CPU load, Wi-Fi, temperature, memory, camera, and storage telemetry JSON |
+| `/logs` | Recent device log entries as JSON |
+| `/logs.txt` | Recent device log entries as text |
+| `/ota-status` | Running and next OTA partition state |
 | `/capture` | One JPEG image |
-| `:8443/stream` | Live multipart MJPEG stream |
-| `:8443/recording?seq=N` | Decrypted local playback of a stored clip |
+| `:443/stream?token=...` | Live multipart MJPEG stream |
+| `:443/recording?seq=N&token=...` | Decrypted local playback of a stored clip |
 | `POST /format` | Explicitly format the SD card after a browser confirmation |
 | `PUT /update` | Accept an authenticated firmware `.bin` over local HTTPS |
 

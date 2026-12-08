@@ -27,6 +27,8 @@ std::atomic_bool reconnect_enabled{true};
 std::atomic_bool setup_ap_active{false};
 char active_ssid[32] = {};
 char active_password[64] = {};
+char configured_ssid[32] = {};
+char configured_password[64] = {};
 
 bool peer_in_netif_subnet(esp_netif_t *netif, uint32_t peer_addr)
 {
@@ -61,16 +63,7 @@ bool disable_station_wan_route()
     return false;
   }
 
-  esp_netif_dns_info_t no_dns = {};
-  const esp_err_t sta_dns_result = esp_netif_set_dns_info(station_netif, ESP_NETIF_DNS_MAIN, &no_dns);
-  const esp_err_t ap_dns_result = esp_netif_set_dns_info(access_point_netif, ESP_NETIF_DNS_MAIN, &no_dns);
-  if (sta_dns_result != ESP_OK || ap_dns_result != ESP_OK)
-  {
-    ESP_LOGW(TAG, "Could not clear DNS settings (station=%s, AP=%s)",
-             esp_err_to_name(sta_dns_result), esp_err_to_name(ap_dns_result));
-  }
-
-  ESP_LOGI(TAG, "DHCP remains active; default WAN route and DNS are blocked; local subnet access remains available");
+  ESP_LOGI(TAG, "DHCP remains active; default WAN route is blocked; local subnet access remains available");
   return true;
 }
 
@@ -163,15 +156,28 @@ esp_err_t wifi_service_start(const char *ssid,
   {
     return ESP_ERR_INVALID_ARG;
   }
+  memcpy(configured_ssid, active_ssid, sizeof(configured_ssid));
+  memcpy(configured_password, active_password, sizeof(configured_password));
+  bool stored_credentials_loaded = false;
   nvs_handle_t credentials_storage;
   if (nvs_open("eagle_wifi", NVS_READONLY, &credentials_storage) == ESP_OK)
   {
     size_t ssid_size = sizeof(active_ssid);
     size_t password_size = sizeof(active_password);
-    nvs_get_str(credentials_storage, "ssid", active_ssid, &ssid_size);
-    nvs_get_str(credentials_storage, "pass", active_password, &password_size);
+    const esp_err_t ssid_result = nvs_get_str(credentials_storage, "ssid", active_ssid, &ssid_size);
+    const esp_err_t password_result = nvs_get_str(credentials_storage, "pass", active_password, &password_size);
     nvs_close(credentials_storage);
+    stored_credentials_loaded = ssid_result == ESP_OK && password_result == ESP_OK && active_ssid[0] != '\0';
+    if (!stored_credentials_loaded)
+    {
+      memcpy(active_ssid, configured_ssid, sizeof(active_ssid));
+      memcpy(active_password, configured_password, sizeof(active_password));
+    }
   }
+  const bool stored_credentials_override = stored_credentials_loaded &&
+      (strcmp(active_ssid, configured_ssid) != 0 || strcmp(active_password, configured_password) != 0);
+  ESP_LOGI(TAG, "Using %s Wi-Fi credentials",
+           stored_credentials_loaded ? "saved" : "firmware-configured");
 
   wifi_event_group = xEventGroupCreate();
   if (wifi_event_group == nullptr)
@@ -284,6 +290,53 @@ esp_err_t wifi_service_start(const char *ssid,
   if ((bits & CONNECTED_BIT) != 0)
   {
     return ESP_OK;
+  }
+
+  if (stored_credentials_override)
+  {
+    ESP_LOGW(TAG, "Saved Wi-Fi credentials failed; retrying firmware-configured credentials");
+    reconnect_enabled.store(false);
+    result = esp_wifi_stop();
+    if (result != ESP_OK)
+    {
+      return result;
+    }
+    connected.store(false);
+    station_ipv4.store(0);
+    xEventGroupClearBits(wifi_event_group, CONNECTED_BIT);
+    memcpy(active_ssid, configured_ssid, sizeof(active_ssid));
+    memcpy(active_password, configured_password, sizeof(active_password));
+    wifi_config_t configured_station = {};
+    result = copy_wifi_text(configured_station.sta.ssid,
+                            sizeof(configured_station.sta.ssid), active_ssid, false);
+    if (result != ESP_OK) return result;
+    result = copy_wifi_text(configured_station.sta.password,
+                            sizeof(configured_station.sta.password), active_password, true);
+    if (result != ESP_OK) return result;
+    configured_station.sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
+    configured_station.sta.pmf_cfg.capable = true;
+    configured_station.sta.pmf_cfg.required = false;
+    result = esp_wifi_set_mode(WIFI_MODE_STA);
+    if (result != ESP_OK) return result;
+    result = esp_wifi_set_config(WIFI_IF_STA, &configured_station);
+    if (result != ESP_OK) return result;
+    reconnect_enabled.store(true);
+    result = esp_wifi_start();
+    if (result != ESP_OK) return result;
+    result = esp_wifi_connect();
+    if (result != ESP_OK) return result;
+
+    const EventBits_t retry_bits = xEventGroupWaitBits(wifi_event_group,
+                                                        CONNECTED_BIT,
+                                                        pdFALSE,
+                                                        pdTRUE,
+                                                        CONNECT_TIMEOUT);
+    if ((retry_bits & CONNECTED_BIT) != 0)
+    {
+      ESP_LOGI(TAG, "Firmware-configured credentials connected; replacing stale saved credentials");
+      wifi_service_save_credentials(configured_ssid, configured_password);
+      return ESP_OK;
+    }
   }
 
   ESP_LOGW(TAG, "Station connection timed out; enabling setup access point");

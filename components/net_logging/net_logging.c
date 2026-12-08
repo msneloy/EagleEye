@@ -34,6 +34,7 @@ static QueueHandle_t log_queue = NULL;
 static TaskHandle_t log_task_handle = NULL;
 static int udp_socket = -1;
 static struct sockaddr_in dest_addr;
+static vprintf_like_t previous_vprintf = vprintf;
 static SemaphoreHandle_t init_mutex = NULL;
 
 static log_history_entry_t log_history[LOG_HISTORY_SIZE];
@@ -94,12 +95,18 @@ static void log_task(void *arg)
 
 static int log_vprintf(const char *fmt, va_list args)
 {
-    if (!log_queue || udp_socket < 0) {
-        return 0;
-    }
+    va_list console_args;
+    va_copy(console_args, args);
+    int printed = previous_vprintf ? previous_vprintf(fmt, console_args) : vprintf(fmt, console_args);
+    va_end(console_args);
+
+    if (!log_queue || udp_socket < 0) return printed;
 
     log_entry_t entry;
-    entry.len = vsnprintf(entry.buffer, sizeof(entry.buffer), fmt, args);
+    va_list queue_args;
+    va_copy(queue_args, args);
+    entry.len = vsnprintf(entry.buffer, sizeof(entry.buffer), fmt, queue_args);
+    va_end(queue_args);
     if (entry.len > 0 && entry.len < sizeof(entry.buffer)) {
         if (entry.buffer[entry.len - 1] != '\n') {
             if (entry.len + 1 < sizeof(entry.buffer)) {
@@ -108,7 +115,7 @@ static int log_vprintf(const char *fmt, va_list args)
         }
         xQueueSend(log_queue, &entry, 0);
     }
-    return entry.len;
+    return printed;
 }
 
 esp_err_t net_logging_init(const char *target_ip, uint16_t target_port)
@@ -153,8 +160,6 @@ esp_err_t net_logging_init(const char *target_ip, uint16_t target_port)
         return ESP_ERR_NO_MEM;
     }
 
-    esp_log_set_vprintf(log_vprintf);
-
     BaseType_t result = xTaskCreate(log_task, "net_log", 4096, NULL, 5, &log_task_handle);
     if (result != pdPASS) {
         ESP_LOGE(TAG, "Failed to create log task");
@@ -165,6 +170,8 @@ esp_err_t net_logging_init(const char *target_ip, uint16_t target_port)
         xSemaphoreGive(init_mutex);
         return ESP_ERR_NO_MEM;
     }
+
+    previous_vprintf = esp_log_set_vprintf(log_vprintf);
 
     ESP_LOGI(TAG, "Network logging started -> %s:%u", target_ip, target_port);
     xSemaphoreGive(init_mutex);
@@ -177,7 +184,7 @@ void net_logging_deinit(void)
     xSemaphoreTake(init_mutex, portMAX_DELAY);
 
     if (log_queue) {
-        esp_log_set_vprintf(vprintf);
+        esp_log_set_vprintf(previous_vprintf ? previous_vprintf : vprintf);
         vTaskDelete(log_task_handle);
         log_task_handle = NULL;
         vQueueDelete(log_queue);

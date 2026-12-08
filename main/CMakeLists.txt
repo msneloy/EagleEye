@@ -19,6 +19,7 @@ idf_component_register(
         esp_https_server
         app_update
         esp_timer
+        spi_flash
         heap
         esp_netif
         esp_wifi

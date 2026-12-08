@@ -53,17 +53,19 @@ def main() -> int:
     # remains TLS-encrypted, but urllib cannot authenticate that certificate.
     context = ssl._create_unverified_context()
 
-    def get_stats() -> dict:
+    def get_json(path: str) -> dict:
         request = Request(
-            f"https://{host}/stats",
+            f"https://{host}{path}",
             headers={"Authorization": auth_header},
         )
         with urlopen(request, context=context, timeout=5) as response:
             return json.loads(response.read())
 
     try:
-        before = get_stats()
+        before = get_json("/stats")
+        before_ota = get_json("/ota-status")
         previous_uptime = int(before["uptime_s"])
+        previous_partition = before_ota["running_partition"]
         if not before.get("wifi_connected"):
             print("Camera is not connected to Wi-Fi; refusing OTA.", file=sys.stderr)
             return 1
@@ -102,21 +104,25 @@ def main() -> int:
         print(f"Could not upload to {host}: {error}", file=sys.stderr)
         return 1
 
-    deadline = time.monotonic() + 120
+    deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
         try:
-            after = get_stats()
+            after = get_json("/stats")
             current_uptime = int(after["uptime_s"])
             if after.get("wifi_connected") and current_uptime < previous_uptime:
-                print(f"OTA accepted: {len(image)} bytes installed; camera returned online at {host}.")
-                if upload_reply:
-                    print(upload_reply)
-                return 0
+                after_ota = get_json("/ota-status")
+                if (after_ota.get("running_partition") != previous_partition and
+                        after_ota.get("ota_state") == 2):
+                    print(f"OTA verified: {len(image)} bytes installed to "
+                          f"{after_ota['running_partition']}; camera returned online at {host}.")
+                    if upload_reply:
+                        print(upload_reply)
+                    return 0
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, KeyError):
             pass
         time.sleep(2)
 
-    print(f"OTA result is unconfirmed: {host} did not return with a reset uptime.", file=sys.stderr)
+    print(f"OTA was not verified: {host} did not boot a new valid partition.", file=sys.stderr)
     return 1
 
 

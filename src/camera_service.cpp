@@ -1,15 +1,18 @@
 #include "camera_service.h"
 
 #include "camera_pins.h"
+#include <atomic>
 #include "esp_log.h"
 
 namespace
 {
 constexpr char TAG[] = "camera";
+std::atomic<bool> camera_ready{false};
 }
 
 esp_err_t camera_service_start()
 {
+  camera_ready.store(false);
   camera_config_t config = {};
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
@@ -40,7 +43,7 @@ esp_err_t camera_service_start()
   const esp_err_t result = esp_camera_init(&config);
   if (result != ESP_OK)
   {
-    ESP_LOGE(TAG, "Camera initialization failed: %s", esp_err_to_name(result));
+    ESP_LOGW(TAG, "Camera initialization failed: %s", esp_err_to_name(result));
     return result;
   }
 
@@ -48,6 +51,7 @@ esp_err_t camera_service_start()
   if (sensor == nullptr)
   {
     ESP_LOGE(TAG, "Camera initialized but sensor handle is unavailable");
+    esp_camera_deinit();
     return ESP_FAIL;
   }
 
@@ -59,11 +63,13 @@ esp_err_t camera_service_start()
   }
 
   ESP_LOGI(TAG, "Camera initialized at QVGA JPEG");
+  camera_ready.store(true);
   return ESP_OK;
 }
 
 camera_fb_t *camera_service_get_frame()
 {
+  if (!camera_ready.load()) return nullptr;
   return esp_camera_fb_get();
 }
 
@@ -73,4 +79,16 @@ void camera_service_return_frame(camera_fb_t *frame)
   {
     esp_camera_fb_return(frame);
   }
+}
+
+int camera_service_get_jpeg_quality()
+{
+  if (!camera_ready.load()) return -1;
+  sensor_t *sensor = esp_camera_sensor_get();
+  return sensor == nullptr ? -1 : sensor->status.quality;
+}
+
+bool camera_service_is_ready()
+{
+  return camera_ready.load();
 }

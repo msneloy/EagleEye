@@ -116,7 +116,6 @@ extern "C" void app_main()
     ESP_LOGW(TAG, "Network logging init failed: %s", esp_err_to_name(net_log_result));
   }
 
-  ESP_ERROR_CHECK(camera_service_start());
   ESP_ERROR_CHECK(sd_recording_start());
   ESP_ERROR_CHECK(ml_service_start());
   result = app_httpd_start(wifi_service_get_password());
@@ -126,14 +125,30 @@ extern "C" void app_main()
              esp_err_to_name(result));
   }
 
+  // Validate a new OTA image once core network and HTTPS services are up.
+  // Optional peripherals must not make a good web-management image roll back.
   const esp_partition_t *running_partition = esp_ota_get_running_partition();
   esp_ota_img_states_t ota_state;
-  if (esp_ota_get_state_partition(running_partition, &ota_state) == ESP_OK &&
+  if (result == ESP_OK &&
+      esp_ota_get_state_partition(running_partition, &ota_state) == ESP_OK &&
       ota_state == ESP_OTA_IMG_PENDING_VERIFY)
   {
     ESP_ERROR_CHECK(esp_ota_mark_app_valid_cancel_rollback());
     ESP_LOGI(TAG, "OTA image passed startup checks; rollback cancelled");
   }
 
-  ESP_LOGI(TAG, "Camera services started");
+  // Keep the UI online if the camera sensor is absent or slow to answer.
+  // Retry periodically so a transient SCCB/I2C failure can recover in place.
+  while (!camera_service_is_ready())
+  {
+    result = camera_service_start();
+    if (result == ESP_OK)
+    {
+      ESP_LOGI(TAG, "Camera services started");
+      break;
+    }
+    ESP_LOGW(TAG, "Camera is offline; retrying in 30 seconds: %s",
+             esp_err_to_name(result));
+    vTaskDelay(pdMS_TO_TICKS(30000));
+  }
 }

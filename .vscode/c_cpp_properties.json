@@ -253,6 +253,7 @@
                 "/home/neloy/Documents/GitHub/EagleEye/managed_components/espressif__esp-tflite-micro",
                 "/home/neloy/Documents/GitHub/EagleEye/managed_components/espressif__esp-tflite-micro/third_party/flatbuffers/include",
                 "/home/neloy/Documents/GitHub/EagleEye/managed_components/espressif__esp-tflite-micro/third_party/kissfft",
+                "/home/neloy/Documents/GitHub/EagleEye/components/net_logging/include",
                 "/home/neloy/Documents/GitHub/EagleEye/include",
                 "/home/neloy/Documents/GitHub/EagleEye/src",
                 ""
@@ -505,6 +506,7 @@
                     "/home/neloy/Documents/GitHub/EagleEye/managed_components/espressif__esp-tflite-micro",
                     "/home/neloy/Documents/GitHub/EagleEye/managed_components/espressif__esp-tflite-micro/third_party/flatbuffers/include",
                     "/home/neloy/Documents/GitHub/EagleEye/managed_components/espressif__esp-tflite-micro/third_party/kissfft",
+                    "/home/neloy/Documents/GitHub/EagleEye/components/net_logging/include",
                     "/home/neloy/Documents/GitHub/EagleEye/include",
                     "/home/neloy/Documents/GitHub/EagleEye/src",
                     ""
