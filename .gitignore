@@ -1,5 +1,9 @@
 .pio
+managed_components
 .clang_complete
 .gcc-flags.json
 src/cred.h
 cred.h
+sdkconfig
+sdkconfig.old
+sdkconfig.esp32cam

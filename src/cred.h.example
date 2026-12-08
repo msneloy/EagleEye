@@ -1,0 +1,6 @@
+#pragma once
+
+const char *home_ssid = "YOUR_WIFI_SSID";
+const char *home_password = "YOUR_WIFI_PASSWORD";
+const char *fallback_ssid = "EagleEye-Setup";
+const char *fallback_password = "replace-with-a-private-password";

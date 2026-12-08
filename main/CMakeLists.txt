@@ -1,0 +1,33 @@
+idf_component_register(
+    SRCS
+        "../src/main.cpp"
+        "../src/camera_service.cpp"
+        "../src/sd_recording.cpp"
+        "../src/tls_identity.cpp"
+        "../src/ml_service.cpp"
+        "../src/wifi_service.cpp"
+        "../src/app_httpd.cpp"
+    INCLUDE_DIRS
+        "../include"
+        "../src"
+    REQUIRES
+        esp32-camera
+        esp_event
+        esp_driver_gpio
+        esp_driver_ledc
+        esp_http_server
+        esp_https_server
+        app_update
+        esp_timer
+        heap
+        esp_netif
+        esp_wifi
+        esp_jpeg
+        nvs_flash
+        fatfs
+        esp_driver_sdmmc
+        sdmmc
+        mbedtls
+        esp-tflite-micro
+        net_logging
+)
