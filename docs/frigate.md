@@ -6,6 +6,9 @@ detects nothing.
 
 ![EagleEye in Frigate's live view](images/frigate-live.png)
 
+*A real screenshot of Frigate, but the camera's picture was replaced with a drawing
+to keep a private room out of it. Frigate did not detect the cat.*
+
 Tested on 31 December 2026 with a real board and Frigate 0.18.4 (go2rtc
 1.9.14) in a container. Live view and recording work, and the detector runs on
 the pictures. No detected object was confirmed: nothing Frigate knows was in
