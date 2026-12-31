@@ -24,6 +24,23 @@ body{margin:0;height:100vh;overflow:hidden;color:var(--tx);font:calc(15*var(--u)
 h1{margin:0;font-size:calc(15*var(--u));letter-spacing:.14em;font-weight:600;color:#93a8b8;text-transform:uppercase;white-space:nowrap}
 h1 b{color:var(--ac);font-size:1.75em;font-weight:800;letter-spacing:.06em;margin-right:.35em}
 #ver{color:var(--mu);font-size:calc(12*var(--u));letter-spacing:.1em}
+/* the eye: follows the pointer, blinks, shuts when the camera is lost */
+#eye{height:calc(44*var(--u));margin-right:calc(-8*var(--u));overflow:visible}
+#eye path{fill:none;stroke:var(--ac);stroke-width:2.2;stroke-linejoin:round}
+#eye .brow{stroke-width:3.4;stroke-linecap:round;transition:transform .3s}
+#eye .ball{fill:#0d0a02;stroke:none}
+#eye .ir{fill:var(--ac)}#eye .pu{fill:#050301}#eye .gl{fill:#fff}
+#eye .rays circle{fill:none;stroke:#7a4b00;stroke-width:3.4;stroke-dasharray:1.1 2.1}
+#eye .rays{transform-origin:33px 21px;animation:turn 24s linear infinite}
+#eye .lids{transform-origin:32px 21px;animation:blink 6.5s infinite}
+#iris{transition:transform .18s ease-out}
+#eye.shut .lids{animation:none;transform:scaleY(.07)}#eye.shut .brow{transform:translateY(7px)}
+#eye.rec .ir{animation:hot 1.6s ease-in-out infinite}
+@keyframes blink{0%,92%,95.5%,100%{transform:none}93.7%{transform:scaleY(.07)}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes hot{50%{fill:var(--dn)}}
+h1 b{background:linear-gradient(100deg,var(--ac) 44%,#fff3cf 50%,var(--ac) 56%) 100% 0/300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:glint 7s ease-in-out infinite}
+@keyframes glint{0%,70%{background-position:100% 0}100%{background-position:0 0}}
 .ann{display:flex;gap:calc(7*var(--u));margin-left:auto}
 .cell{display:flex;flex-direction:column;justify-content:center;gap:calc(2*var(--u));min-width:calc(104*var(--u));padding:calc(5*var(--u)) calc(12*var(--u));border:1px solid var(--ln);background:#070c10}
 .cell b{font-size:calc(15*var(--u));font-weight:600;white-space:nowrap}
@@ -66,6 +83,9 @@ input[type=checkbox]{accent-color:var(--ac);width:calc(19*var(--u));height:calc(
 .view{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:#020406;border:1px solid var(--ln)}
 .view img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #none{color:var(--mu);letter-spacing:.16em;text-align:center;text-transform:uppercase}
+.osd{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:calc(16*var(--u));letter-spacing:.08em;text-shadow:0 0 3px #000,0 1px 2px #000}
+.osd span{position:absolute;padding:calc(13*var(--u)) calc(16*var(--u))}
+.osd .l{left:0}.osd .r{right:0}.osd .t{top:0}.osd .b{bottom:0}
 .lamp{display:inline-block;width:.6em;height:.6em;margin-right:.45em;border-radius:50%;background:var(--l2)}
 .lamp.rec{background:var(--dn);box-shadow:0 0 .5em var(--dn);animation:bl 1.6s steps(1) infinite}
 @keyframes bl{50%{opacity:.3}}
@@ -102,6 +122,7 @@ dialog p{margin:0 0 calc(16*var(--u))}
   body{height:auto;overflow:auto}
   .frame{display:block;width:100%;height:auto}
   .top{flex-wrap:wrap}
+  #ver,#osf{display:none} /* both are shown further down */
   .ann{display:grid;grid-template-columns:repeat(6,1fr);margin:0;width:100%}
   .cell{grid-column:span 2;min-width:0;padding:calc(5*var(--u)) calc(8*var(--u))}
   .cell:nth-child(n+4){grid-column:span 3}
@@ -121,7 +142,7 @@ dialog p{margin:0 0 calc(16*var(--u))}
 <body>
 <div class="frame">
 <header class="top">
-  <h1><b>EAGLEEYE</b>Flight deck</h1><span id="ver"></span>
+  <svg id="eye" viewBox="0 0 64 40" aria-hidden="true"><path class="brow" d="M3 13 33 3 61 10"/><g class="lids"><clipPath id="lid"><path d="M3 22Q30 3 61 19 34 41 3 22Z"/></clipPath><path class="ball" d="M3 22Q30 3 61 19 34 41 3 22Z"/><g clip-path="url(#lid)"><g id="iris"><circle class="ir" cx="33" cy="21" r="11"/><g class="rays"><circle cx="33" cy="21" r="8.2"/></g><circle class="pu" cx="33" cy="21" r="4.4"/><circle class="gl" cx="36" cy="18" r="1.6"/></g></g><path class="rim" d="M3 22Q30 3 61 19 34 41 3 22Z"/></g></svg><h1><b>EAGLEEYE</b>Surveillance</h1><span id="ver"></span>
   <div class="ann">
     <div class="cell"><span class="lb">Link</span><b id="link" class="wn">CONNECTING</b></div>
     <div class="cell"><span class="lb">Camera</span><b id="cam">—</b></div>
@@ -133,8 +154,8 @@ dialog p{margin:0 0 calc(16*var(--u))}
 <main>
 <div class="col">
   <section class="pnl grow" id="live">
-    <h2 class="ph"><i>LV</i><em id="vt" style="font-style:normal">Live view</em><span id="vs"></span></h2>
-    <div class="view"><span id="none">Connecting to camera</span><img id="img" alt="Camera picture" hidden></div>
+    <h2 class="ph"><i>01</i><em id="vt" style="font-style:normal">Camera feed</em><span id="vs"></span></h2>
+    <div class="view"><span id="none">Connecting to camera</span><img id="img" alt="Camera picture" hidden><div class="osd" id="osd" hidden><span class="l t">CAM 01 <b id="osm"></b></span><span class="r t"><i class="lamp" id="osl"></i><b id="osr"></b></span><span class="l b" id="ost2"></span><span class="r b" id="osf"></span></div></div>
     <div class="rds">
       <div class="rd"><span class="lb">Frame rate</span><b id="fps">—</b></div>
       <div class="rd"><span class="lb">Resolution</span><b id="res">—</b></div>
@@ -231,16 +252,25 @@ async function api(path,form,ms){
 
 /* picture: live, or one clip */
 function show(src){const i=$('img');clearTimeout(timer);i.src=src+(src.includes('?')?'&':'?')+'t='+Date.now()}
-function live(){playing=0;$('back').hidden=true;set('vt','Live view');mark();
+function live(){playing=0;$('back').hidden=true;set('vt','Camera feed');mark();
   if(!S||!S.camera_ready||document.hidden){stop(S&&!S.camera_ready?'Camera offline':'Connecting to camera');return}
   show('/stream?token='+token)}
-function stop(text){const i=$('img');i.removeAttribute('src');i.hidden=true;set('none',text);$('none').hidden=false}
+function stop(text){const i=$('img');i.removeAttribute('src');i.hidden=$('osd').hidden=true;set('none',text);$('none').hidden=false}
 function play(n){playing=n;$('back').hidden=false;set('vt','Clip '+n);mark();set('none','Loading clip '+n);show('/recording?seq='+n+'&token='+token)}
-$('img').onload=()=>{$('img').hidden=false;$('none').hidden=true};
+$('img').onload=()=>{$('img').hidden=$('osd').hidden=false;$('none').hidden=true};
 $('img').onerror=()=>{if(playing){stop('Clip finished');return}stop('Reconnecting');clearTimeout(timer);timer=setTimeout(live,3000)};
 $('back').onclick=live;
 $('snap').onclick=async()=>{try{const b=await(await api('/snapshot.jpg')).blob(),a=el('a');a.href=URL.createObjectURL(b);a.download='eagleeye-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}catch(e){say('No snapshot: '+e.message,1)}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!playing)stop('Paused')}else{poll();if(!playing)live()}});
+
+/* the eye, and the clock on the picture */
+const eye=(open,rec)=>{$('eye').classList.toggle('shut',!open);$('eye').classList.toggle('rec',!!rec)};
+let looked=0;
+const look=(x,y)=>{$('iris').style.transform='translate('+x+'px,'+y+'px)'};
+addEventListener('pointermove',e=>{looked=Date.now();const r=$('eye').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.hypot(x,y)||1,k=Math.min(1,d/200);look(x/d*k*13,y/d*k*5)});
+setInterval(()=>{if(Date.now()-looked>5000&&!matchMedia('(prefers-reduced-motion:reduce)').matches)look(Math.random()*22-11,Math.random()*6-3)},2600);
+const tick=()=>{const d=new Date,p=n=>String(n).padStart(2,'0');set('ost2',playing?'':d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'  '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()))};
+tick();setInterval(tick,1000);
 
 /* status */
 function render(s){
@@ -248,6 +278,9 @@ function render(s){
   $('link').className='on';set('link','ONLINE');
   $('cam').className=cam?'on':'off';set('cam',cam?'READY':'OFFLINE');
   $('recs').className=s.sd_recording?'on':s.sd_mounted?'wn':'off';set('recs',s.sd_recording?'RECORDING':s.sd_mounted?'IDLE':'NO CARD');
+  eye(cam,s.sd_recording);
+  set('osm',playing?'PLAYBACK #'+playing:'LIVE');set('osr',s.sd_recording?'REC':'NOT RECORDING');$('osl').className='lamp'+(s.sd_recording?' rec':'');
+  set('osf',(s.width?s.width+'×'+s.height:'')+(mine?' · '+(mine.fps_x10/10).toFixed(0)+' FPS':''));
   const n=s.clients.filter(c=>c.kind=='lan').length;$('lans').className=s.lan_stream?'on':'mu';set('lans',s.lan_stream?n+' / '+s.lan_max+' CLIENTS':'OFF');
   set('up',span(s.uptime_s));set('ver',s.version);
   set('fps',mine?(mine.fps_x10/10).toFixed(1)+' fps':null);set('lat',mine&&!playing?mine.latency_ms+' ms':null);
@@ -278,7 +311,7 @@ async function poll(){
     if(s.clock==null||Math.abs(s.clock-Date.now()/1000)>5)api('/time',{epoch:Math.floor(Date.now()/1000)}).catch(()=>{});
     if(token!=s.stream_token||!was||was.camera_ready!=s.camera_ready){token=s.stream_token;if(!playing)live()}
     if(!was||was.uptime_s>s.uptime_s){loadConfig();loadOta()}
-  }catch(e){if(++failures>1){$('link').className='off';set('link','LOST')}}
+  }catch(e){if(++failures>1){$('link').className='off';set('link','LOST');eye(false)}}
   finally{busy=false}}
 
 /* clips */
@@ -301,7 +334,7 @@ function copy(text){const done=()=>say('Copied, with the real password'),old=()=
   if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,old);else old()}
 function applyConfig(c){C=c;
   $('sr').replaceChildren(...c.resolutions.map((r,i)=>{const o=el('option','',r);o.value=i;return o}));$('sr').value=c.resolution;
-  Object.assign($('sq'),{min:c.quality_min,max:c.quality_max});$('sq').value=c.quality;
+  Object.assign($('sq'),{min:c.quality_min,max:c.quality_max});$('sq').value=flip(c.quality);
   Object.assign($('sf'),{min:c.fps_min,max:c.fps_max});$('sf').value=c.fps;
   $('sl').value=c.led;$('sb').value=c.led_level;outs();
   $('lan').checked=c.lan;set('port',c.lan_port);
@@ -310,11 +343,12 @@ function applyConfig(c){C=c;
   $('urls').replaceChildren(...rows.map(([name,f])=>{const d=el('div','url'),b=el('button','','COPY');b.setAttribute('aria-label','Copy '+name);b.onclick=()=>copy(f(c.stream_password));
     d.append(el('span','lb',name),el('code','',f('••••••')),b);return d}));
   $('urls').style.opacity=c.lan?1:.45}
-const outs=()=>{set('sqo',$('sq').value);set('sfo',$('sf').value);set('sbo',$('sb').value)};
+const flip=q=>C.quality_min+C.quality_max-q; // the camera counts down: 8 is its best
+const outs=()=>{const q=$('sq');set('sqo',Math.round((q.value-q.min)/(q.max-q.min)*100)+'%');set('sfo',$('sf').value);set('sbo',$('sb').value)};
 for(const i of['sq','sf','sb'])$(i).oninput=outs;
 async function loadConfig(){try{applyConfig(await(await api('/settings')).json())}catch(e){say('Could not read settings: '+e.message,1)}}
 async function change(form,done){try{applyConfig(await(await api('/settings',form,15000)).json());say(done);setTimeout(poll,500)}catch(e){say('Not saved: '+e.message,1);loadConfig()}}
-$('save').onclick=()=>change({resolution:$('sr').value,quality:$('sq').value,fps:$('sf').value,led:$('sl').value,led_level:$('sb').value},'Settings applied');
+$('save').onclick=()=>change({resolution:$('sr').value,quality:flip($('sq').value),fps:$('sf').value,led:$('sl').value,led_level:$('sb').value},'Settings applied');
 $('lan').onchange=async()=>{const on=$('lan').checked;
   if(on&&!await ask('Open the LAN stream? Pictures and the stream password then cross your network unencrypted. The console itself stays on HTTPS.','OPEN PORT')){$('lan').checked=false;return}
   change({lan:on?1:0},on?'LAN stream open':'LAN stream closed')};
