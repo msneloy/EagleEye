@@ -132,6 +132,9 @@ void test_clip_written_to_sd_reads_back()
   TEST_ASSERT_EQUAL(ESP_OK, sd_recording_read_clip(sequence, check_frame, &playback));
   TEST_ASSERT_GREATER_OR_EQUAL(writing.current_frames, playback.frames);
   TEST_ASSERT_TRUE(playback.all_jpeg);
+  // The hub still holds the last picture. It must not become a clip of its own.
+  vTaskDelay(pdMS_TO_TICKS(7000));
+  TEST_ASSERT_EQUAL(sequence, sd_recording_get_status().latest_sequence);
 }
 }
 

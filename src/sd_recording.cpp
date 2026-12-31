@@ -4,6 +4,7 @@
 #include "clip_store.h"
 #include "frame_hub.h"
 #include "frame_pacer.h"
+#include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
@@ -26,7 +27,6 @@
 #include <ctime>
 #include <dirent.h>
 #include <sys/stat.h>
-#include <sys/statvfs.h>
 #include <unistd.h>
 
 namespace
@@ -90,11 +90,8 @@ bool clip_path(uint32_t sequence, bool finished, char (&path)[64])
 
 bool storage_space(uint64_t &available, uint64_t &capacity)
 {
-  struct statvfs info = {};
-  if (statvfs(MOUNT_PATH, &info) != 0) return false;
-  available = static_cast<uint64_t>(info.f_bavail) * info.f_frsize;
-  capacity = static_cast<uint64_t>(info.f_blocks) * info.f_frsize;
-  return true;
+  // Not statvfs(): ESP-IDF has only a stub of it, which always fails.
+  return esp_vfs_fat_info(MOUNT_PATH, &capacity, &available) == ESP_OK;
 }
 
 int64_t clip_time(const FILINFO &info)
@@ -200,8 +197,9 @@ void remove_incomplete_clips()
 }
 
 // Records up to CLIP_SECONDS, or until the camera stops or changes resolution
-// (a clip has one resolution, stored in its header).
-bool record_clip(uint32_t sequence, uint16_t width, uint16_t height)
+// (a clip has one resolution, stored in its header). last_hub_sequence is the
+// newest picture already recorded, and is moved along.
+bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &last_hub_sequence)
 {
   char temporary_path[64];
   char final_path[64];
@@ -228,7 +226,6 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height)
   current_frames.store(0);
   current_started_us.store(started_us);
   current_sequence.store(sequence);
-  uint32_t last_hub_sequence = 0;
   FramePacer pacer(RECORD_FPS);
   int64_t last_rate_us = started_us;
   long last_rate_offset = ftell(file);
@@ -238,8 +235,8 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height)
   {
     const hub_frame_t *frame = frame_hub_acquire(last_hub_sequence, CAMERA_WAIT_MS);
     if (frame == nullptr) break; // camera lost: keep what was recorded
-    last_hub_sequence = frame->sequence;
     const bool same_format = frame->width == width && frame->height == height;
+    if (same_format) last_hub_sequence = frame->sequence; // otherwise the next clip starts with it
     const bool wanted = same_format && pacer.take(frame->captured_us);
     if (wanted)
     {
@@ -304,6 +301,7 @@ void recording_task(void *)
 {
   refresh_clip_index();
   uint32_t sequence = clip_next_sequence(current_index());
+  uint32_t last_hub_sequence = 0;
   while (true)
   {
     while (format_requested.load())
@@ -318,13 +316,10 @@ void recording_task(void *)
       sequence = clip_next_sequence(current_index());
       continue;
     }
-    // Do not open a file before there is something to put in it.
-    const hub_frame_t *frame = frame_hub_acquire(0, 0);
-    if (frame == nullptr)
-    {
-      vTaskDelay(pdMS_TO_TICKS(200));
-      continue;
-    }
+    // Do not open a file before there is a new picture to put in it. With the
+    // camera off, the hub still holds the last one.
+    const hub_frame_t *frame = frame_hub_acquire(last_hub_sequence, 200);
+    if (frame == nullptr) continue;
     const uint16_t width = frame->width, height = frame->height;
     frame_hub_release(frame);
     recording.store(true);
@@ -335,7 +330,7 @@ void recording_task(void *)
       vTaskDelay(pdMS_TO_TICKS(5000));
       continue;
     }
-    if (!record_clip(sequence++, width, height))
+    if (!record_clip(sequence++, width, height, last_hub_sequence))
     {
       recording.store(false);
       ESP_LOGE(TAG, "Clip write failed; retrying after 5 seconds");
@@ -345,6 +340,24 @@ void recording_task(void *)
     recording.store(false);
   }
 }
+}
+
+// A card that sees DAT3 low when it is first addressed switches to SPI mode, and
+// then ignores the SDMMC driver until its power is cut. ESP-IDF holds the pin
+// high only in 4-bit mode, so do it here for 1-bit mode.
+static void hold_card_in_sd_mode()
+{
+  gpio_config_t pin = {};
+  pin.pin_bit_mask = 1ULL << card_slot.d3;
+  pin.mode = GPIO_MODE_OUTPUT;
+  gpio_set_level(card_slot.d3, 1); // before the output is on, so it never dips low
+  gpio_config(&pin);
+}
+
+static esp_err_t mount_card(const esp_vfs_fat_mount_config_t &config)
+{
+  hold_card_in_sd_mode();
+  return esp_vfs_fat_sdmmc_mount(MOUNT_PATH, &card_host, &card_slot, &config, &card);
 }
 
 esp_err_t sd_recording_start()
@@ -367,8 +380,7 @@ esp_err_t sd_recording_start()
   mount_config.allocation_unit_size = 16 * 1024;
   explicit_format_mount_config = mount_config;
   explicit_format_mount_config.format_if_mount_failed = true;
-  const esp_err_t result = esp_vfs_fat_sdmmc_mount(MOUNT_PATH, &card_host, &card_slot,
-                                                   &mount_config, &card);
+  const esp_err_t result = mount_card(mount_config);
   if (result != ESP_OK)
   {
     ESP_LOGW(TAG, "SD unavailable (not formatted automatically): %s", esp_err_to_name(result));
@@ -435,8 +447,7 @@ esp_err_t sd_recording_format()
   if (!mounted.load() || card == nullptr)
   {
     ESP_LOGW(TAG, "Initializing or mounting card for user-requested format");
-    const esp_err_t mount_result = esp_vfs_fat_sdmmc_mount(
-        MOUNT_PATH, &card_host, &card_slot, &explicit_format_mount_config, &card);
+    const esp_err_t mount_result = mount_card(explicit_format_mount_config);
     if (mount_result != ESP_OK)
     {
       ESP_LOGE(TAG, "Could not mount or initialize the card for formatting: %s",
