@@ -1,6 +1,7 @@
 """Status, dashboard, settings and pictures over HTTPS."""
 import re
 import socket
+import ssl
 import time
 
 import pytest
@@ -59,18 +60,57 @@ def test_live_stream_and_status_at_the_same_time(console, camera):
         assert any(client["kind"] == "console" for client in console.stats()["clients"])
 
 
-# A known bug, kept as a test. strict=True turns an unexpected pass into a
-# failure, so whoever fixes the bug is told to remove this mark.
-@pytest.mark.xfail(strict=True, reason="a silent client blocks the console: "
-                   "https://github.com/msneloy/EagleEye/issues/2")
-def test_silent_client_does_not_block_others(console):
-    console.stats()  # opens our own connection first
-    console.session.close()
-    with socket.create_connection((console.host, 443)):
+def client_hello():
+    """The first message of a real TLS handshake, made without a network."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    outgoing = ssl.MemoryBIO()
+    try:
+        context.wrap_bio(ssl.MemoryBIO(), outgoing).do_handshake()
+    except ssl.SSLWantReadError:
+        pass  # it now waits for the server's answer
+    return outgoing.read()
+
+
+# Regression test for https://github.com/msneloy/EagleEye/issues/2: the first
+# firmware made everybody wait for a client that did not finish its handshake.
+@pytest.mark.parametrize("clients, sent", [
+    pytest.param(1, 0.0, id="silent"),
+    pytest.param(4, 0.0, id="four silent"),
+    pytest.param(1, 0.5, id="half a message"),
+    pytest.param(1, 1.0, id="no answer to the server"),
+    pytest.param(3, 1.0, id="three without an answer"),
+])
+def test_unfinished_handshakes_do_not_block_others(console, clients, sent):
+    hello = client_hello()
+    console.stats()
+    console.session.close()  # so that our request needs a new connection too
+    waiting = [socket.create_connection((console.host, 443)) for _ in range(clients)]
+    try:
+        for connection in waiting:
+            connection.sendall(hello[:int(len(hello) * sent)])
         time.sleep(0.3)
         started = time.monotonic()
-        console.get("/stats", timeout=30)
-        assert time.monotonic() - started < 3  # about 1 without the silent client
+        assert console.get("/stats", timeout=30).status_code == 200
+        # About 1 s each for our handshake and the start of one that stops later.
+        assert time.monotonic() - started < 3 + (clients if sent == 1 else 0)
+    finally:
+        for connection in waiting:
+            connection.close()
+
+
+def test_spare_connection_is_kept_and_blocks_nobody(console):
+    """Browsers open connections ahead of time and use them later."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    with context.wrap_socket(socket.create_connection((console.host, 443), timeout=10)) as spare:
+        started = time.monotonic()
+        console.stats()
+        assert time.monotonic() - started < 3
+        spare.sendall(b"GET /stats HTTP/1.1\r\nHost: camera\r\n\r\n")
+        assert spare.recv(1024).startswith(b"HTTP/1.1 401")
 
 
 @pytest.mark.sdcard

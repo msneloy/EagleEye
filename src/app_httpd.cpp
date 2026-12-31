@@ -15,6 +15,7 @@
 #include "frame_hub.h"
 #include "http_common.h"
 #include "http_request.h"
+#include "https_server.h"
 #include "json_writer.h"
 #include "lan_stream.h"
 #include "mjpeg_stream.h"
@@ -27,7 +28,6 @@
 #include "esp_app_desc.h"
 #include "esp_flash.h"
 #include "esp_heap_caps.h"
-#include "esp_https_server.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_random.h"
@@ -656,23 +656,16 @@ esp_err_t app_httpd_start(const char *password)
   result = mjpeg_stream_init();
   if (result != ESP_OK) return result;
 
-  httpd_ssl_config_t web_config = HTTPD_SSL_CONFIG_DEFAULT();
-  web_config.port_secure = 443;
-  web_config.httpd.ctrl_port = ESP_HTTPD_DEF_CTRL_PORT + 2;
-  web_config.httpd.max_uri_handlers = 20;
-  web_config.httpd.max_open_sockets = MAX_CONSOLE_STREAMS + 3;
-  web_config.httpd.lru_purge_enable = true; // idle keep-alive connections make way for new ones
-  web_config.httpd.stack_size = 12288;
-  // The server greets one new connection at a time, and browsers open spare ones
-  // that stay silent. At the default of 15 s each, a few of them lock out
-  // everybody else. A real handshake takes one to two seconds.
-  web_config.tls_handshake_timeout_ms = 4000;
-  web_config.servercert = certificate;
-  web_config.servercert_len = certificate_length;
-  web_config.prvtkey_pem = private_key;
-  web_config.prvtkey_len = private_key_length;
+  httpd_config_t web_config = HTTPD_DEFAULT_CONFIG();
+  web_config.server_port = 443;
+  web_config.ctrl_port = ESP_HTTPD_DEF_CTRL_PORT + 2;
+  web_config.max_uri_handlers = 20;
+  web_config.max_open_sockets = MAX_CONSOLE_STREAMS + 3;
+  web_config.lru_purge_enable = true; // idle keep-alive connections make way for new ones
+  web_config.stack_size = 12288;
   httpd_handle_t web_server = nullptr;
-  result = httpd_ssl_start(&web_server, &web_config);
+  result = https_server_start(&web_server, web_config, certificate, certificate_length, private_key,
+                              private_key_length);
   if (result != ESP_OK)
   {
     ESP_LOGE(TAG, "Could not start HTTPS server: %s", esp_err_to_name(result));
@@ -703,7 +696,7 @@ esp_err_t app_httpd_start(const char *password)
     if (result != ESP_OK)
     {
       ESP_LOGE(TAG, "Could not register HTTPS route %s: %s", route.uri, esp_err_to_name(result));
-      httpd_ssl_stop(web_server);
+      httpd_stop(web_server);
       return result;
     }
   }
