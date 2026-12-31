@@ -34,8 +34,9 @@ camera frames without coupling inference to networking.
 ![The dashboard, an earlier version, on a real board without an SD card](docs/images/dashboard-1920x1080.png)
 
 Tested on a real board on 31 December 2026, including recording to an 8 GB SD
-card, playing clips back and **Format SD**. Not tested: deleting old clips on a
-card that is really full (the rule for it has host tests). See
+card, playing clips back, **Format SD** and deleting the oldest clips when space
+runs out. That last one was tested by raising the limit, not by waiting until
+7 GB were full. See
 [docs/testing.md](docs/testing.md) for what was tested and how, and
 [docs/baseline.md](docs/baseline.md) for the state before.
 
@@ -201,6 +202,13 @@ environment, then sends `.pio/build/esp32cam/firmware.bin` to the device over
 HTTPS. The firmware's self-signed certificate is not verified by this script;
 the connection is encrypted, but the script does not authenticate the device's
 identity. `pio run -t upload` remains the USB upload path.
+
+### How it works: the version name
+
+The dashboard shows which source the firmware was built from: `fe2a153` is that
+commit, and `fe2a153+3c1a` is that commit with changes to it. Other changes give
+other digits. `scripts/firmware_version.py` asks git before each build, and
+`src/app_desc.c` puts the name into the firmware file.
 
 ### How it works: an update that cannot lock you out
 

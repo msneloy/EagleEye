@@ -13,6 +13,7 @@ idf_component_register(
         "../src/tls_identity.cpp"
         "../src/ml_service.cpp"
         "../src/wifi_service.cpp"
+        "../src/app_desc.c"
         "../src/app_httpd.cpp"
     INCLUDE_DIRS
         "../include"
