@@ -11,6 +11,7 @@ idf_component_register(
         "../src/mjpeg_stream.cpp"
         "../src/sd_recording.cpp"
         "../src/tls_identity.cpp"
+        "../src/tls_memory.cpp"
         "../src/ml_service.cpp"
         "../src/wifi_service.cpp"
         "../src/app_desc.c"

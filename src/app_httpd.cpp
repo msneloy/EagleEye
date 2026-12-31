@@ -21,6 +21,7 @@
 #include "net_logging.h"
 #include "sd_recording.h"
 #include "tls_identity.h"
+#include "tls_memory.h"
 #include "wifi_service.h"
 
 #include "esp_app_desc.h"
@@ -649,6 +650,7 @@ esp_err_t app_httpd_start(const char *password)
   const unsigned char *private_key = nullptr;
   size_t certificate_length = 0;
   size_t private_key_length = 0;
+  ESP_ERROR_CHECK_WITHOUT_ABORT(tls_memory_start()); // without it TLS works, only slower
   esp_err_t result = tls_identity_load(&certificate, &certificate_length, &private_key, &private_key_length);
   if (result != ESP_OK) return result;
   result = mjpeg_stream_init();

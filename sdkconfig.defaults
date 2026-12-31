@@ -1,4 +1,7 @@
 CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+# Optimise for speed. The default is a debug build, and encrypting every picture
+# for the browser and again for the SD card keeps both cores busy.
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP32_SPIRAM_SUPPORT=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_SPEED_40M=y
@@ -22,6 +25,7 @@ CONFIG_LWIP_IPV6=n
 
 # TLS buffers (about 20 KB per connection) live in PSRAM. Internal RAM could
 # hold only two HTTPS connections, and a live view plus the console needs more.
+# The one exception, the small send buffer, is in src/tls_memory.cpp.
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 # Console (3 internal + 5 clients), LAN stream (3 + 4) and the UDP log.
 CONFIG_LWIP_MAX_SOCKETS=16
