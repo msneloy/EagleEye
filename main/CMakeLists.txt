@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "../src/main.cpp"
         "../src/camera_service.cpp"
+        "../src/clip_crypto.cpp"
         "../src/device_settings.cpp"
         "../src/flash_led.cpp"
         "../src/frame_hub.cpp"
