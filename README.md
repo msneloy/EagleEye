@@ -7,7 +7,12 @@ camera frames without coupling inference to networking.
 
 ## Current capabilities and limits
 
-- QVGA JPEG camera capture and an MJPEG live view.
+- MJPEG live view at 320x240, 480x320, 640x480 or 800x600, at a frame rate and
+  JPEG quality chosen on the dashboard. The default is 320x240 at 10 FPS.
+- A stream for [Frigate](docs/frigate.md) and other recorders on a separate
+  HTTP port. It is off by default, has its own password and is not encrypted.
+- Up to two browser streams and two LAN streams at once, without blocking the
+  console or the recorder.
 - Continuous 10 FPS camera recording in one-minute encrypted clips, with
   oldest-first deletion when storage needs room.
 - HTTPS web console protected by HTTP Basic authentication using the current
@@ -21,9 +26,29 @@ camera frames without coupling inference to networking.
 - A credential form saves Wi-Fi settings to NVS and restarts the device.
 - Hostname `eagleeye-cam`; the station IP is logged after connection and the
   fallback AP is available at `192.168.4.1`.
-- GPIO 4 controls the onboard white flash LED as the connection indicator.
+- GPIO 4 controls the onboard white flash LED: connection indicator, off, or on.
 - Espressif TensorFlow Lite Micro is included and linked as the ML foundation.
-  No detection model or inference task is selected yet.
+  There is no model and no inference: the camera detects nothing by itself.
+  Frigate can, on another computer.
+
+![The dashboard, connected to a real board without an SD card](docs/images/dashboard-1920x1080.png)
+
+Tested on a real board on 31 December 2026, except for the SD card. The board
+had no working card then, so recording, the clip browser, playback and
+formatting were **not** retested after the changes to the recorder. See
+[docs/testing.md](docs/testing.md) for what was tested and how, and
+[docs/baseline.md](docs/baseline.md) for the state before.
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Live view, 320x240 | 1.3 FPS | 10.1 FPS |
+| `/stats` during a live view | no answer | answers |
+| Free internal RAM, idle | 54,527 | 116,835 |
+| Lowest free internal RAM, one viewer | 24,400 | 74,008 |
+
+Known problem: a client that connects to port 443 and sends nothing blocks the
+console for about 15 seconds
+([issue 2](https://github.com/msneloy/EagleEye/issues/2)).
 
 The SD card is mounted without auto-formatting. The browser's **Format SD Card**
 button initializes an unformatted card or explicitly erases and reformats an
@@ -55,8 +80,14 @@ regenerates the certificate for the new address.
 | --- | --- | --- |
 | Startup | `src/main.cpp` | Initialize NVS and the LED task, then start Wi-Fi, camera, and HTTP services. |
 | Wi-Fi | `src/wifi_service.cpp` | Station/setup AP lifecycle, saved credentials, same-subnet checks, and WAN-route removal. |
-| Camera | `src/camera_service.cpp` | AI-Thinker pin mapping, QVGA JPEG setup, and frame acquire/return interface. |
-| Recording | `src/sd_recording.cpp` | Non-destructive FAT mounting, one-minute AES-GCM clips, and oldest-first loop retention. |
+| Camera | `src/camera_service.cpp` | AI-Thinker pin mapping, camera start and stop, resolution table. |
+| Frame hub | `src/frame_hub.cpp` | The one task that takes pictures, and the pool the recorder and viewers borrow them from. |
+| Streams | `src/mjpeg_stream.cpp` | One task per viewer: live view, LAN stream, clip playback. |
+| LAN stream | `src/lan_stream.cpp` | The optional plain-HTTP port for Frigate. |
+| Settings | `src/device_settings.cpp`, `src/flash_led.cpp` | Saved picture, stream and LED settings. |
+| Dashboard | `web/index.html`, `scripts/embed_dashboard.py` | One page, compressed into the firmware at build time. |
+| Pure logic | `components/eagle_core/` | Rules and formats without ESP-IDF, tested on a PC. |
+| Recording | `src/sd_recording.cpp`, `src/clip_crypto.cpp` | Non-destructive FAT mounting, one-minute AES-GCM clips, and oldest-first loop retention. |
 | HTTPS and OTA | `src/app_httpd.cpp` | Authenticated console, local-subnet authorization, telemetry, encrypted stream playback, format control, and OTA image validation with rollback. |
 | TLS identity | `src/tls_identity.cpp` | Per-device self-signed ECDSA certificate and key stored in NVS. |
 | ML foundation | `src/ml_service.cpp` | TensorFlow Lite Micro integration point; model selection is deferred. |
@@ -65,14 +96,10 @@ regenerates the certificate for the new address.
 | Build configuration | `platformio.ini`, `CMakeLists.txt`, `main/CMakeLists.txt` | PlatformIO environment and ESP-IDF component registration. |
 | Board configuration | `sdkconfig.defaults`, `partitions.csv` | PSRAM, flash settings, and flash layout. |
 
-`camera_service_get_frame()` gives the caller ownership of a camera frame;
-every successful acquisition must be paired promptly with
-`camera_service_return_frame()`. The driver has two PSRAM frame buffers. A
-future inference task should account for this shared, limited buffer pool and
-avoid holding frames while waiting on network or model operations.
-
-The live and recorded MJPEG handlers stream synchronously. Keep to one video
-stream at a time; a long playback holds the dedicated video server socket.
+Only the frame hub talks to the camera. Everything else calls
+`frame_hub_acquire()` and gives the picture back with `frame_hub_release()`. The
+pool has seven slots in PSRAM; a future inference task should copy what it needs
+and release quickly.
 
 The recorder uses SDMMC 1-bit mode and stores clips under `/sdcard/recordings`
 as `RECxxxxxx.EEC`. The encrypted frame format uses AES-128-GCM with a
@@ -83,9 +110,19 @@ can be mounted for explicit formatting and capacity checks, but its recordings
 are encrypted. An interrupted `.TMP` file is discarded at boot. Formatting
 erases all card contents, not only recordings.
 
-The storage tile shows card model, formatted capacity, free space, recording
-data rate, clip count, and a link to the latest clip. The rate is the encrypted
-recording data rate, not the card bus's peak benchmark throughput.
+### How it works: the dashboard
+
+The page is one file, `web/index.html`, with its styles and script inside. A
+build step compresses it from 27 KB to about 10 KB and stores it in flash. It
+loads nothing from the internet, so it also works offline.
+
+Every two seconds the page asks for `/stats`, a small JSON reply, and fills in
+the numbers. It pauses while its tab is hidden. The picture is a plain `<img>`
+pointing at `/stream`. The camera has no clock and no internet access to get the
+time, so the page sends the browser's time once; clips are dated with it.
+
+On a wide screen everything is drawn on a 1920x1080 frame and scaled as one. A
+phone gets one scrolling column ([screenshot](docs/images/dashboard-phone.png)).
 
 ## Dependencies and build
 
@@ -123,14 +160,18 @@ a second TLS listener on another port:
 
 | URL | Result |
 | --- | --- |
-| `/` | Flight-deck page, telemetry, card controls, Wi-Fi setup, and OTA upload |
+| `/` | Dashboard |
 | `/stats` | Per-core and average CPU load, Wi-Fi, temperature, memory, camera, and storage telemetry JSON |
 | `/logs` | Recent device log entries as JSON |
 | `/logs.txt` | Recent device log entries as text |
 | `/ota-status` | Running and next OTA partition state |
-| `/capture` | One JPEG image |
-| `:443/stream?token=...` | Live multipart MJPEG stream |
-| `:443/recording?seq=N&token=...` | Decrypted local playback of a stored clip |
+| `/snapshot.jpg`, `/capture` | One JPEG image |
+| `/settings` | Picture, stream and LED settings as JSON; `POST` changes them |
+| `/clips?before=N` | Finished clips, newest first |
+| `POST /time` | Sets the clock from the browser |
+| `http://CAMERA:8080/stream`, `/snapshot.jpg` | For Frigate. Only while switched on, with the stream password |
+| `/stream?token=...` | Live multipart MJPEG stream |
+| `/recording?seq=N&token=...` | Decrypted local playback of a stored clip |
 | `POST /format` | Explicitly format the SD card after a browser confirmation |
 | `PUT /update` | Accept an authenticated firmware `.bin` over local HTTPS |
 
@@ -149,11 +190,11 @@ HTTPS. The firmware's self-signed certificate is not verified by this script;
 the connection is encrypted, but the script does not authenticate the device's
 identity. `pio run -t upload` remains the USB upload path.
 
-The page reports stream frame rate and JPEG payload bandwidth, FreeRTOS CPU
-load, Wi-Fi RSSI/channel, uptime, current and minimum internal RAM/PSRAM,
-largest internal free block, last JPEG size, approximate ESP32 die temperature,
-and SD card statistics. The temperature is an uncalibrated die trend, not an
-ambient sensor reading. Bandwidth excludes HTTP, TLS, TCP, and Wi-Fi overhead.
+The page reports stream frame rate and latency, FreeRTOS CPU load, Wi-Fi
+RSSI/channel, uptime, current and minimum internal RAM/PSRAM, largest internal
+free block, last JPEG size, approximate ESP32 die temperature, and SD card
+statistics. The temperature is an uncalibrated die trend, not an ambient sensor
+reading.
 
 ## Flash layout
 
@@ -161,7 +202,7 @@ The partition table targets 4 MB flash:
 
 | Name | Offset | Size | Purpose |
 | --- | ---: | ---: | --- |
-| `nvs` | `0x9000` | 20 KiB | Wi-Fi settings, SD key, and TLS identity |
+| `nvs` | `0x9000` | 20 KiB | Wi-Fi, picture and stream settings, SD key, and TLS identity |
 | `otadata` | `0xE000` | 8 KiB | OTA slot selection and rollback state |
 | `ota_0` | `0x10000` | 1728 KiB | First firmware slot |
 | `ota_1` | `0x1C0000` | 1728 KiB | Second firmware slot |
