@@ -4,6 +4,7 @@
 #include "frame_hub.h"
 #include "sd_recording.h"
 #include "ml_service.h"
+#include "update_trial.h"
 #include "cred.h"
 #include "wifi_service.h"
 #include "net_logging.h"
@@ -11,6 +12,7 @@
 #include "esp_err.h"
 #include "esp_log.h"
 #include "esp_ota_ops.h"
+#include "esp_system.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -23,6 +25,45 @@ constexpr char DEVICE_HOSTNAME[] = "eagleeye-cam";
 // Run `nc -ul 514` on your computer to receive logs
 constexpr char NET_LOG_TARGET_IP[] = "192.168.10.38";
 constexpr uint16_t NET_LOG_TARGET_PORT = 514;
+
+// Does nothing unless this firmware was just installed as an update. Then it
+// either confirms it or restarts, and the bootloader starts the old one.
+void finish_update_trial(bool console_started)
+{
+  if (!app_httpd_update_on_trial()) return;
+  ESP_LOGI(TAG, "New firmware is on trial");
+  const TickType_t started = xTaskGetTickCount();
+  while (true)
+  {
+    const uint32_t running_ms = pdTICKS_TO_MS(xTaskGetTickCount() - started);
+    const bool reachable = wifi_service_is_connected() || app_httpd_was_used();
+    switch (trial_verdict(running_ms, console_started, reachable))
+    {
+    case trial_verdict_t::confirm:
+      // Confirming writes flash, and the camera has to be off for that. If it
+      // is still looking for its sensor, try again.
+      if (frame_hub_suspend() == ESP_OK)
+      {
+        const esp_err_t result = esp_ota_mark_app_valid_cancel_rollback();
+        frame_hub_resume();
+        if (result == ESP_OK)
+        {
+          ESP_LOGI(TAG, "New firmware works and is confirmed");
+          return;
+        }
+        ESP_LOGE(TAG, "Could not confirm the new firmware: %s", esp_err_to_name(result));
+      }
+      break;
+    case trial_verdict_t::go_back:
+      ESP_LOGE(TAG, "Nobody can reach the new firmware; going back to the old one");
+      vTaskDelay(pdMS_TO_TICKS(200)); // let the message out
+      esp_restart();
+    case trial_verdict_t::wait:
+      break;
+    }
+    vTaskDelay(pdMS_TO_TICKS(500));
+  }
+}
 }
 
 // Weak: the on-board tests (test/test_board) bring an app_main of their own.
@@ -61,15 +102,5 @@ extern "C" __attribute__((weak)) void app_main()
              esp_err_to_name(result));
   }
 
-  // Validate a new OTA image once core network and HTTPS services are up.
-  // Optional peripherals must not make a good web-management image roll back.
-  const esp_partition_t *running_partition = esp_ota_get_running_partition();
-  esp_ota_img_states_t ota_state;
-  if (result == ESP_OK &&
-      esp_ota_get_state_partition(running_partition, &ota_state) == ESP_OK &&
-      ota_state == ESP_OTA_IMG_PENDING_VERIFY)
-  {
-    ESP_ERROR_CHECK(esp_ota_mark_app_valid_cancel_rollback());
-    ESP_LOGI(TAG, "OTA image passed startup checks; rollback cancelled");
-  }
+  finish_update_trial(result == ESP_OK);
 }

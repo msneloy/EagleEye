@@ -12,9 +12,13 @@ Results on 31 December 2026:
 
 | Set | Passed | Skipped | Known bug |
 | --- | ---: | ---: | ---: |
-| Host | 73 | 0 | 0 |
+| Host | 77 | 0 | 0 |
 | Board | 6 | 0 | 0 |
 | HIL | 45 | 0 | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
+
+Updates were tested by hand over Wi-Fi: with a cut-off upload, random data, one
+flipped bit, a 12 second pause halfway, the dashboard's **Install** button, and
+a firmware changed so that it never joins the network.
 
 **Format SD** was tested by hand, from the dashboard: an 8 GB card took 6.5
 seconds and recording started again by itself. Not tested on the board: deleting
@@ -38,6 +42,7 @@ So the same files compile into the firmware and into a program for your computer
 | `http_request` | Whether a login is right, whether a form value is valid |
 | `json_writer` | The JSON the dashboard reads |
 | `frame_pacer` | Which pictures to skip to hold a frame rate |
+| `update_trial` | When to confirm a new firmware and when to go back |
 
 They run with two checkers on (AddressSanitizer and UndefinedBehaviorSanitizer),
 which stop the test at the first read outside a buffer. On the board the same

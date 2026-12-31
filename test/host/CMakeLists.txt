@@ -28,6 +28,7 @@ target_link_libraries(eagle_core PUBLIC checks)
 
 enable_testing()
 include(GoogleTest)
-add_executable(host_tests test_clip_store.cpp test_http_request.cpp test_json_writer.cpp test_frame_pacer.cpp)
+add_executable(host_tests test_clip_store.cpp test_http_request.cpp test_json_writer.cpp test_frame_pacer.cpp
+               test_update_trial.cpp)
 target_link_libraries(host_tests eagle_core GTest::gmock_main)
 gtest_discover_tests(host_tests)

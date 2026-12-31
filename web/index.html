@@ -473,10 +473,12 @@ $('send').onclick=async()=>{const f=$('file').files[0];if(!f){say('Choose a firm
   const end=(t,bad)=>{say(t,bad);$('send').disabled=false;meter('opm',0);if(!playing)live()};
   x.onload=async()=>{if(x.status!=200){end('Update refused: '+x.responseText,1);return}
     say('Accepted. Restarting…');
-    for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,2000));try{const s=await(await api('/stats',null,4000)).json();
-      if(s.partition!=before){end('Now running '+s.version+' from '+s.partition);loadOta();return}
-      if(s.uptime_s<60&&i>4){end('The camera came back on the old firmware',1);loadOta();return}}catch(e){}}
-    end('The camera has not come back yet',1)};
+    for(let i=0;i<80;i++){await new Promise(r=>setTimeout(r,2000));try{const s=await(await api('/stats',null,4000)).json();
+      if(s.partition==before){if(s.uptime_s<60&&i>4){end('The camera came back on the old firmware',1);loadOta();return}continue}
+      // It runs, but a restart would still bring the old one back until the board confirms it.
+      if((await loadOta()).ota_state==2){end('Now running '+s.version+' from '+s.partition+', confirmed');return}
+      say('New firmware is running, on trial…')}catch(e){}}
+    end('The new firmware was not confirmed in time. Check the Firmware tab again in a minute.',1)};
   x.onerror=()=>end('Upload interrupted',1);
   x.open('PUT','/update');x.setRequestHeader('Content-Type','application/octet-stream');x.send(f)};
 

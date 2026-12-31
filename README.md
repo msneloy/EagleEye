@@ -47,7 +47,7 @@ card that is really full (the rule for it has host tests). See
 | Lowest free internal RAM, one viewer | 24,400 | 74,008 |
 
 Known problem: a client that connects to port 443 and sends nothing blocks the
-console for about 15 seconds
+console for about 5 seconds
 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)).
 
 The SD card is mounted without auto-formatting. The browser's **Format SD Card**
@@ -201,6 +201,26 @@ environment, then sends `.pio/build/esp32cam/firmware.bin` to the device over
 HTTPS. The firmware's self-signed certificate is not verified by this script;
 the connection is encrypted, but the script does not authenticate the device's
 identity. `pio run -t upload` remains the USB upload path.
+
+### How it works: an update that cannot lock you out
+
+The flash has two firmware slots. An update is written to the one that is not
+running, and its checksum is verified before the board switches over. If the
+upload is cut off or damaged, the board keeps running what it has.
+
+New firmware starts on trial. It is confirmed when it has run for 20 seconds
+with the camera and the recorder on, its console has started, and it is
+reachable: it joined the Wi-Fi network, or somebody logged in through the setup
+access point. If that has not happened after two minutes, the board restarts.
+The bootloader sees that the firmware was never confirmed and starts the old
+one. A crash during the trial has the same effect.
+
+A missing camera or SD card does not undo an update, because the next update
+can still get in. If your router is off for the whole trial, a good update is
+undone too: install it again. The checksum finds damage, not forgery. Updates
+are not signed, so anyone with the console password can install firmware.
+
+The rule is in `components/eagle_core/include/update_trial.h`.
 
 The page reports stream frame rate and latency, FreeRTOS CPU load, Wi-Fi
 RSSI/channel, uptime, current and minimum internal RAM/PSRAM, largest internal

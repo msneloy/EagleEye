@@ -1,5 +1,6 @@
 #include "app_httpd.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
@@ -35,6 +36,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lwip/ip4_addr.h"
+#include "lwip/sockets.h"
 
 // The original ESP32 exposes this ROM read, but ESP-IDF has no supported
 // temperature-sensor driver for this target. Its result is a rough die trend.
@@ -48,6 +50,7 @@ constexpr size_t MAX_TASKS_FOR_STATS = 32;
 constexpr size_t STATS_CAPACITY = 3072;
 constexpr size_t CLIP_PAGE = 24;
 constexpr size_t LOG_CAPACITY = 8192;
+constexpr time_t UPLOAD_STALL_S = 20;
 constexpr time_t EARLIEST_CLOCK = 1767225600; // 2026-01-01: before this the clock was never set
 const char *web_password = nullptr;
 char stream_token[33] = {};
@@ -59,7 +62,14 @@ heap_text allocate_text(size_t capacity)
   return heap_text(static_cast<char *>(heap_caps_malloc(capacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)), free);
 }
 
-bool authorize(httpd_req_t *request) { return http_authorize(request, CONSOLE_USER, web_password); }
+std::atomic<bool> used{false};
+
+bool authorize(httpd_req_t *request)
+{
+  if (!http_authorize(request, CONSOLE_USER, web_password)) return false;
+  used.store(true);
+  return true;
+}
 
 // For requests that change something: also refuse those another web site makes
 // the user's browser send.
@@ -565,6 +575,12 @@ esp_err_t update_handler(httpd_req_t *request)
   const esp_partition_t *partition = esp_ota_get_next_update_partition(nullptr);
   if (partition == nullptr || request->content_len == 0 || request->content_len > partition->size)
     return bad_request(request, "Firmware size is invalid");
+  if (app_httpd_update_on_trial())
+    return bad_request(request, "The last update is still on trial; try again in a minute");
+  // Wi-Fi can stall for longer than the usual 5 seconds. Wait it out instead of
+  // giving up on the upload.
+  const timeval patience = {.tv_sec = UPLOAD_STALL_S, .tv_usec = 0};
+  setsockopt(httpd_req_to_sockfd(request), SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof(patience));
   const char *reason = "Camera did not stop";
   esp_err_t result = frame_hub_suspend();
   if (result == ESP_OK) result = receive_firmware(request, partition, reason);
@@ -572,7 +588,8 @@ esp_err_t update_handler(httpd_req_t *request)
   {
     ESP_LOGE(TAG, "%s: %s", reason, esp_err_to_name(result));
     frame_hub_resume();
-    return bad_request(request, reason);
+    bad_request(request, reason);
+    return ESP_FAIL; // closes the connection: the rest of the file may still be in it
   }
   httpd_resp_sendstr(request, "Firmware accepted; rebooting");
   vTaskDelay(pdMS_TO_TICKS(500));
@@ -606,6 +623,15 @@ esp_err_t credentials_handler(httpd_req_t *request)
 }
 }
 
+bool app_httpd_was_used() { return used.load(); }
+
+bool app_httpd_update_on_trial()
+{
+  esp_ota_img_states_t state = ESP_OTA_IMG_UNDEFINED;
+  return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+         state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
 esp_err_t app_httpd_start(const char *password)
 {
   if (password == nullptr || strlen(password) == 0 || strlen(password) > 63)
@@ -635,6 +661,10 @@ esp_err_t app_httpd_start(const char *password)
   web_config.httpd.max_open_sockets = MAX_CONSOLE_STREAMS + 3;
   web_config.httpd.lru_purge_enable = true; // idle keep-alive connections make way for new ones
   web_config.httpd.stack_size = 12288;
+  // The server greets one new connection at a time, and browsers open spare ones
+  // that stay silent. At the default of 15 s each, a few of them lock out
+  // everybody else. A real handshake takes one to two seconds.
+  web_config.tls_handshake_timeout_ms = 4000;
   web_config.servercert = certificate;
   web_config.servercert_len = certificate_length;
   web_config.prvtkey_pem = private_key;

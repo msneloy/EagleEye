@@ -1,5 +1,6 @@
 #include "frame_hub.h"
 
+#include "app_httpd.h"
 #include "camera_service.h"
 #include "device_settings.h"
 #include "frame_pacer.h"
@@ -65,6 +66,7 @@ void reset_whole_chip_once()
 {
   const esp_reset_reason_t reason = esp_reset_reason();
   if (reason == ESP_RST_POWERON || reason == ESP_RST_WDT || reason == ESP_RST_BROWNOUT) return;
+  if (app_httpd_update_on_trial()) return; // a restart would undo the update; the next retry can do it
   ESP_LOGW(TAG, "No camera after a soft restart; resetting the whole chip");
   vTaskDelay(pdMS_TO_TICKS(200)); // let the message out
   wdt_hal_context_t watchdog = {};
