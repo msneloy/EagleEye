@@ -76,6 +76,12 @@ make_room_t clip_make_room(ClipStorage &storage, uint64_t keep_free)
   }
 }
 
+uint32_t clip_frame_slot(int64_t elapsed_us, uint32_t fps, int64_t previous)
+{
+  const int64_t slot = elapsed_us <= 0 ? 0 : (elapsed_us * fps + 500000) / 1000000;
+  return static_cast<uint32_t>(slot > previous ? slot : previous + 1);
+}
+
 void clip_encode_header(const clip_header_t &header, uint8_t (&bytes)[CLIP_HEADER_SIZE])
 {
   memcpy(bytes, MAGIC, sizeof(MAGIC));

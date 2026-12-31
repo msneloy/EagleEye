@@ -24,8 +24,10 @@ public:
     }
     if (now_us < next_due_us_ - interval_us_ / 2) return false;
     next_due_us_ += interval_us_;
-    // After a stall, restart the schedule: do not send a burst to catch up.
-    if (now_us > next_due_us_) next_due_us_ = now_us + interval_us_;
+    // One late frame does not move the schedule, or an uneven source would lose
+    // a little with each. After a longer stall start a new one: do not send a
+    // burst to catch up.
+    if (now_us > next_due_us_ + interval_us_) next_due_us_ = now_us + interval_us_;
     return true;
   }
 

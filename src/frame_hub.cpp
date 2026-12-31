@@ -133,8 +133,10 @@ void publish(const camera_fb_t &picture, int64_t now_us)
 
 uint32_t capture_rate()
 {
-  // The recorder needs its full rate even when the streams are set slower.
-  return std::max<uint32_t>(device_settings_get().stream_fps, SD_RECORDING_FPS);
+  // The recorder needs its full rate even when the streams are set slower. Offer
+  // half as many again: each reader thins them out itself, and can then make up
+  // for a picture that came late.
+  return std::max<uint32_t>(device_settings_get().stream_fps, SD_RECORDING_FPS) * 3 / 2;
 }
 
 void capture_task(void *)

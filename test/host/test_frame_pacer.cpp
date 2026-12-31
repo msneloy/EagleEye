@@ -29,6 +29,24 @@ TEST(FramePacer, KeepsEveryFrameOfAMatchingSourceDespiteJitter)
   EXPECT_EQ(kept(10, 10, 8000), 100); // "100 ms since the last one" would keep half
 }
 
+TEST(FramePacer, AnUnevenSourceStillReachesTheRate)
+{
+  // The camera under load: 10.7 pictures a second, 80 to 160 ms apart.
+  FramePacer pacer(10);
+  const int64_t gaps[] = {80, 80, 80, 120, 80, 80, 80, 160, 80, 80, 120, 80, 80};
+  int64_t now = 0;
+  int count = 0;
+  while (now < 60000000)
+  {
+    for (const int64_t gap : gaps)
+    {
+      if (pacer.take(now)) ++count;
+      now += gap * 1000;
+    }
+  }
+  EXPECT_NEAR(count, now / 100000, 3);
+}
+
 TEST(FramePacer, ASlowerSourceIsPassedThrough)
 {
   EXPECT_EQ(kept(20, 7, 0), 70);

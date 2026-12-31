@@ -38,8 +38,12 @@ esp_err_t sd_recording_format();
 // The oldest clips are deleted when less than this is free. For the board test:
 // with a high limit a half-empty card counts as full.
 void sd_recording_keep_free(uint64_t bytes);
-using sd_frame_callback_t = esp_err_t (*)(void *context, const uint8_t *jpeg, size_t length);
-esp_err_t sd_recording_read_clip(uint32_t sequence, sd_frame_callback_t callback, void *context);
+// time_ms is when the picture was taken, counted from the start of the clip.
+using sd_frame_callback_t = esp_err_t (*)(void *context, const uint8_t *jpeg, size_t length, uint32_t time_ms);
+// Asked before a picture is read from the card; false skips it.
+using sd_frame_filter_t = bool (*)(void *context, uint32_t time_ms);
+esp_err_t sd_recording_read_clip(uint32_t sequence, sd_frame_callback_t callback, void *context,
+                                 sd_frame_filter_t wanted = nullptr);
 bool sd_recording_has_clip(uint32_t sequence);
 // Fills clips with those numbered below before, newest first. Returns how many.
 size_t sd_recording_list(uint32_t before, sd_clip_t *clips, size_t capacity);

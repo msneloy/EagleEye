@@ -267,6 +267,29 @@ TEST(FrameHeader, RefusesALengthTheReaderCannotHold)
   EXPECT_FALSE(clip_decode_frame_header(bytes, sizeof(bytes) - 1, 5000, decoded)) << "power lost mid-header";
 }
 
+TEST(FrameSlot, SteadyRecordingUsesEveryNumber)
+{
+  int64_t previous = -1;
+  for (int i = 0; i < 600; ++i)
+  {
+    const int64_t jitter = i % 2 == 0 ? 30000 : -30000;
+    const uint32_t slot = clip_frame_slot(i * 100000LL + jitter, 10, previous);
+    EXPECT_EQ(slot, static_cast<uint32_t>(i));
+    previous = slot;
+  }
+}
+
+TEST(FrameSlot, MissedPicturesLeaveAGapOfTheRightLength)
+{
+  EXPECT_EQ(clip_frame_slot(4700000, 10, 3), 47u); // nothing recorded for 4.3 s
+}
+
+TEST(FrameSlot, NeverRepeatsANumber)
+{
+  EXPECT_EQ(clip_frame_slot(100000, 10, 1), 2u); // two pictures in the same tenth
+  EXPECT_EQ(clip_frame_slot(-5, 10, -1), 0u);
+}
+
 TEST(FrameCrypto, NonceNeverRepeatsWithinAClip)
 {
   uint8_t first[NONCE_SIZE], second[NONCE_SIZE];

@@ -54,9 +54,11 @@ make_room_t clip_make_room(ClipStorage &storage, uint64_t keep_free);
 // ---- File format -----------------------------------------------------------
 //
 // clip header  "EEC1" | nonce prefix (8) | width (4) | height (4) | fps (4)
-// each frame   index (4) | length (4) | GCM tag (16) | ciphertext (length)
+// each frame   slot (4)  | length (4) | GCM tag (16) | ciphertext (length)
 //
-// Numbers are little-endian.
+// Numbers are little-endian. The slot is the frame's place in time, in steps of
+// 1/fps. When the recorder misses pictures the slots skip some numbers, so the
+// clip still plays at the right speed.
 
 constexpr size_t CLIP_HEADER_SIZE = 24;
 constexpr size_t FRAME_HEADER_SIZE = 24;
@@ -81,6 +83,10 @@ struct frame_header_t
   uint32_t length;
   uint8_t tag[TAG_SIZE];
 };
+
+// The slot of a frame taken elapsed_us after the clip began. Always higher than
+// the one before (-1 for none), because each number may encrypt only one frame.
+uint32_t clip_frame_slot(int64_t elapsed_us, uint32_t fps, int64_t previous);
 
 void clip_encode_header(const clip_header_t &header, uint8_t (&bytes)[CLIP_HEADER_SIZE]);
 // False if there are too few bytes, the format is unknown or a value makes no sense.

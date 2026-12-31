@@ -141,7 +141,7 @@ struct playback_t
   bool all_jpeg;
 };
 
-esp_err_t check_frame(void *context, const uint8_t *jpeg, size_t length)
+esp_err_t check_frame(void *context, const uint8_t *jpeg, size_t length, uint32_t)
 {
   playback_t &playback = *static_cast<playback_t *>(context);
   ++playback.frames;

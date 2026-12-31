@@ -107,15 +107,22 @@ void run_live(client_t &client)
   }
 }
 
-esp_err_t send_recorded(void *context, const uint8_t *jpeg, size_t length)
+esp_err_t send_recorded(void *context, const uint8_t *jpeg, size_t length, uint32_t time_ms)
 {
   client_t &client = *static_cast<client_t *>(context);
-  if (!send_picture(client, jpeg, length, 0)) return ESP_FAIL;
-  // Hold the clip's own pace, less the time sending took.
-  const int64_t due_us = client.started_us + client.info.frames * (1000000LL / SD_RECORDING_FPS);
-  const int64_t early_us = due_us - esp_timer_get_time();
+  // Show each picture when it was taken, counted from the start of the clip.
+  const int64_t early_us = client.started_us + time_ms * 1000LL - esp_timer_get_time();
   if (early_us > 0) vTaskDelay(pdMS_TO_TICKS(early_us / 1000));
-  return ESP_OK;
+  return send_picture(client, jpeg, length, 0) ? ESP_OK : ESP_FAIL;
+}
+
+// Skips pictures when playback is late, so that a minute takes a minute even
+// while the board is recording and showing the live view too.
+bool still_in_time(void *context, uint32_t time_ms)
+{
+  constexpr int64_t LATE_US = 200000;
+  const client_t &client = *static_cast<client_t *>(context);
+  return esp_timer_get_time() <= client.started_us + time_ms * 1000LL + LATE_US;
 }
 
 void stream_task(void *argument)
@@ -129,7 +136,7 @@ void stream_task(void *argument)
   if (send_all(client.request, RESPONSE_HEADER, sizeof(RESPONSE_HEADER) - 1))
   {
     if (client.info.kind == stream_kind_t::playback)
-      sd_recording_read_clip(client.clip_sequence, send_recorded, &client);
+      sd_recording_read_clip(client.clip_sequence, send_recorded, &client, still_in_time);
     else run_live(client);
   }
 
