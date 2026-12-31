@@ -1,5 +1,6 @@
 #include "clip_crypto.h"
 
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_random.h"
 #include "nvs.h"
@@ -44,31 +45,65 @@ psa_key_id_t clip_crypto_open_key()
   return result == PSA_SUCCESS ? key : 0;
 }
 
+// Encrypts or decrypts in small steps through internal memory. Working on a whole
+// picture where it lies, in the slower PSRAM, takes about twice as long.
+// The result is the same; without the small buffer it falls back to one step.
+static bool run_gcm(psa_aead_operation_t &operation, const uint8_t *input, uint32_t length, uint8_t *output)
+{
+  constexpr size_t STEP = 4096;
+  uint8_t *step = static_cast<uint8_t *>(heap_caps_malloc(STEP, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+  size_t written = 0;
+  bool okay = true;
+  if (step == nullptr)
+    return psa_aead_update(&operation, input, length, output, length, &written) == PSA_SUCCESS && written == length;
+  for (uint32_t done = 0; okay && done < length; done += written)
+  {
+    const size_t count = length - done < STEP ? length - done : STEP;
+    memcpy(step, input + done, count);
+    okay = psa_aead_update(&operation, step, count, step, STEP, &written) == PSA_SUCCESS && written == count;
+    if (okay) memcpy(output + done, step, count);
+  }
+  heap_caps_free(step);
+  return okay;
+}
+
 bool clip_crypto_seal(psa_key_id_t key, const clip_header_t &header, uint32_t index,
                       const uint8_t *plain, uint32_t length, uint8_t *output, frame_header_t &frame)
 {
-  uint8_t nonce[NONCE_SIZE], aad[AAD_SIZE];
+  uint8_t nonce[NONCE_SIZE], aad[AAD_SIZE], rest[TAG_SIZE];
   clip_frame_nonce(header, index, nonce);
   clip_frame_aad(header, index, length, aad);
-  size_t written = 0;
-  if (psa_aead_encrypt(key, PSA_ALG_GCM, nonce, sizeof(nonce), aad, sizeof(aad), plain, length,
-                       output, length + TAG_SIZE, &written) != PSA_SUCCESS ||
-      written != length + TAG_SIZE) return false;
   frame.index = index;
   frame.length = length;
-  memcpy(frame.tag, output + length, TAG_SIZE);
-  return true;
+  size_t rest_size = 0, tag_size = 0;
+  psa_aead_operation_t operation = PSA_AEAD_OPERATION_INIT;
+  const bool okay =
+      psa_aead_encrypt_setup(&operation, key, PSA_ALG_GCM) == PSA_SUCCESS &&
+      psa_aead_set_nonce(&operation, nonce, sizeof(nonce)) == PSA_SUCCESS &&
+      psa_aead_update_ad(&operation, aad, sizeof(aad)) == PSA_SUCCESS &&
+      run_gcm(operation, plain, length, output) &&
+      psa_aead_finish(&operation, rest, sizeof(rest), &rest_size, frame.tag, TAG_SIZE, &tag_size) == PSA_SUCCESS &&
+      rest_size == 0 && tag_size == TAG_SIZE;
+  psa_aead_abort(&operation); // does nothing after a finished operation
+  return okay;
 }
 
 bool clip_crypto_open(psa_key_id_t key, const clip_header_t &header, const frame_header_t &frame,
-                      uint8_t *cipher, uint8_t *plain, size_t plain_capacity)
+                      const uint8_t *cipher, uint8_t *plain, size_t plain_capacity)
 {
-  uint8_t nonce[NONCE_SIZE], aad[AAD_SIZE];
+  if (frame.length > plain_capacity) return false;
+  uint8_t nonce[NONCE_SIZE], aad[AAD_SIZE], rest[TAG_SIZE];
   clip_frame_nonce(header, frame.index, nonce);
   clip_frame_aad(header, frame.index, frame.length, aad);
-  memcpy(cipher + frame.length, frame.tag, TAG_SIZE);
-  size_t written = 0;
-  return psa_aead_decrypt(key, PSA_ALG_GCM, nonce, sizeof(nonce), aad, sizeof(aad), cipher,
-                          frame.length + TAG_SIZE, plain, plain_capacity, &written) == PSA_SUCCESS &&
-         written == frame.length;
+  size_t rest_size = 0;
+  psa_aead_operation_t operation = PSA_AEAD_OPERATION_INIT;
+  const bool okay =
+      psa_aead_decrypt_setup(&operation, key, PSA_ALG_GCM) == PSA_SUCCESS &&
+      psa_aead_set_nonce(&operation, nonce, sizeof(nonce)) == PSA_SUCCESS &&
+      psa_aead_update_ad(&operation, aad, sizeof(aad)) == PSA_SUCCESS &&
+      run_gcm(operation, cipher, frame.length, plain) &&
+      psa_aead_verify(&operation, rest, sizeof(rest), &rest_size, frame.tag, TAG_SIZE) == PSA_SUCCESS &&
+      rest_size == 0;
+  psa_aead_abort(&operation);
+  return okay;
 }

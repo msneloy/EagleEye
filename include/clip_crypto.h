@@ -11,10 +11,9 @@ bool clip_crypto_load_key();
 psa_key_id_t clip_crypto_open_key();
 
 // Fills frame (index, length, tag) and writes length bytes of ciphertext.
-// `output` needs room for length + TAG_SIZE bytes.
 bool clip_crypto_seal(psa_key_id_t key, const clip_header_t &header, uint32_t index,
                       const uint8_t *plain, uint32_t length, uint8_t *output, frame_header_t &frame);
-// False if the frame, its position or the clip's format was altered. `cipher`
-// holds frame.length bytes and needs room for TAG_SIZE more.
+// False if the frame, its position or the clip's format was altered. Only then
+// may `plain` be used: it is written before the check is complete.
 bool clip_crypto_open(psa_key_id_t key, const clip_header_t &header, const frame_header_t &frame,
-                      uint8_t *cipher, uint8_t *plain, size_t plain_capacity);
+                      const uint8_t *cipher, uint8_t *plain, size_t plain_capacity);
