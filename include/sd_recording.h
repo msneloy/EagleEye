@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
+constexpr uint32_t SD_RECORDING_FPS = 10;
+
 struct sd_recording_status_t
 {
   bool mounted;
@@ -15,10 +17,26 @@ struct sd_recording_status_t
   uint32_t write_bytes_per_second;
   uint32_t clips;
   uint32_t latest_sequence;
+  uint32_t oldest_sequence;
+  uint32_t current_sequence; // 0 when no clip is being written
+  uint32_t current_seconds;
+  uint32_t current_frames;
+  int64_t oldest_time; // Unix time the clip ended, 0 if the clock was not set
+  int64_t latest_time;
+};
+
+struct sd_clip_t
+{
+  uint32_t sequence;
+  uint32_t bytes;
+  int64_t ended; // Unix time, 0 if the clock was not set
 };
 
 esp_err_t sd_recording_start();
 esp_err_t sd_recording_format();
 using sd_frame_callback_t = esp_err_t (*)(void *context, const uint8_t *jpeg, size_t length);
 esp_err_t sd_recording_read_clip(uint32_t sequence, sd_frame_callback_t callback, void *context);
+bool sd_recording_has_clip(uint32_t sequence);
+// Fills clips with those numbered below before, newest first. Returns how many.
+size_t sd_recording_list(uint32_t before, sd_clip_t *clips, size_t capacity);
 sd_recording_status_t sd_recording_get_status();
