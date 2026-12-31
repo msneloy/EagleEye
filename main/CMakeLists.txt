@@ -2,6 +2,12 @@ idf_component_register(
     SRCS
         "../src/main.cpp"
         "../src/camera_service.cpp"
+        "../src/device_settings.cpp"
+        "../src/flash_led.cpp"
+        "../src/frame_hub.cpp"
+        "../src/http_common.cpp"
+        "../src/lan_stream.cpp"
+        "../src/mjpeg_stream.cpp"
         "../src/sd_recording.cpp"
         "../src/tls_identity.cpp"
         "../src/ml_service.cpp"
@@ -10,7 +16,9 @@ idf_component_register(
     INCLUDE_DIRS
         "../include"
         "../src"
+        "../generated"
     REQUIRES
+        eagle_core
         esp32-camera
         esp_event
         esp_driver_gpio

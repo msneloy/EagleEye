@@ -7,3 +7,6 @@ cred.h
 sdkconfig
 sdkconfig.old
 sdkconfig.esp32cam
+
+generated/
+test/host/build/

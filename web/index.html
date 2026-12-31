@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06090c">
+<title>EagleEye</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2306090c'/><circle cx='8' cy='8' r='5' fill='none' stroke='%23ffb000' stroke-width='2'/><circle cx='8' cy='8' r='1.5' fill='%23ffb000'/></svg>">
+<style>
+/* Drawn on a 1920x1080 frame and scaled as one: 1u is one pixel of that frame.
+   Sizes are calc(N*var(--u)), so the panel grows and shrinks and never reflows.
+   Phones and portrait screens get one scrolling column (end of this sheet). */
+:root{--u:min(calc(100vw/1920),calc(100vh/1080));
+  --bg:#06090c;--ln:#1b2731;--l2:#2a3b49;--tx:#d3e1ea;--mu:#6d8393;--ac:#ffb000;--ok:#3ddc84;--dn:#ff4545;
+  --g:calc(14*var(--u))}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark;-webkit-text-size-adjust:100%}
+body{margin:0;height:100vh;overflow:hidden;color:var(--tx);font:calc(15*var(--u))/1.4 ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  background:var(--bg);background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);background-size:calc(34*var(--u)) calc(34*var(--u))}
+.frame{display:grid;grid-template-rows:auto minmax(0,1fr);width:min(100vw,calc(100vh*16/9));height:100vh;margin:0 auto}
+/* header: brand, annunciators */
+.top{display:flex;align-items:center;gap:calc(20*var(--u));padding:calc(9*var(--u)) var(--g);background:linear-gradient(#0f171f,#0a1016);border-bottom:1px solid var(--l2)}
+h1{margin:0;font-size:calc(15*var(--u));letter-spacing:.14em;font-weight:600;color:#93a8b8;text-transform:uppercase;white-space:nowrap}
+h1 b{color:var(--ac);font-size:1.75em;font-weight:800;letter-spacing:.06em;margin-right:.35em}
+#ver{color:var(--mu);font-size:calc(12*var(--u));letter-spacing:.1em}
+.ann{display:flex;gap:calc(7*var(--u));margin-left:auto}
+.cell{display:flex;flex-direction:column;justify-content:center;gap:calc(2*var(--u));min-width:calc(104*var(--u));padding:calc(5*var(--u)) calc(12*var(--u));border:1px solid var(--ln);background:#070c10}
+.cell b{font-size:calc(15*var(--u));font-weight:600;white-space:nowrap}
+.lb{font-size:calc(12*var(--u));letter-spacing:.16em;color:var(--mu);text-transform:uppercase;white-space:nowrap}
+.on{color:var(--ok)}.off{color:var(--dn)}.wn{color:var(--ac)}.mu{color:var(--mu)}
+/* panels: ORION's corner brackets and two-letter tags */
+main{display:grid;grid-template-columns:minmax(0,1000fr) minmax(0,430fr) minmax(0,430fr);gap:var(--g);min-height:0;padding:var(--g)}
+.col{display:flex;flex-direction:column;gap:var(--g);min-height:0;min-width:0}
+.pnl{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:calc(12*var(--u)) calc(15*var(--u)) calc(14*var(--u));background:linear-gradient(180deg,#0e151c,#0a1016);border:1px solid var(--ln)}
+.pnl::before,.pnl::after{content:"";position:absolute;width:calc(11*var(--u));height:calc(11*var(--u));border:solid var(--ac);opacity:.75;pointer-events:none}
+.pnl::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
+.pnl::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
+.ph{display:flex;align-items:center;gap:calc(9*var(--u));margin:0 0 calc(10*var(--u));font:inherit;font-size:calc(13*var(--u));letter-spacing:.2em;color:var(--mu);text-transform:uppercase;white-space:nowrap}
+.ph i{font-style:normal;color:var(--ac);border:1px solid var(--l2);padding:0 calc(6*var(--u))}
+.ph::after{content:"";order:1;flex:1;height:1px;background:var(--ln)}
+.ph span{order:2;letter-spacing:.1em}
+.grow{flex:1}
+/* controls */
+button,input,select{font:inherit;color:var(--tx);background:#070b0f;border:1px solid var(--l2);border-radius:2px;padding:calc(6*var(--u)) calc(10*var(--u));min-width:0}
+button{cursor:pointer;background:#111b24;letter-spacing:.06em;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--ac)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:1px solid var(--ac);outline-offset:1px}
+button.pri{background:var(--ac);border-color:var(--ac);color:#150e00;font-weight:800;letter-spacing:.14em}
+button.red{background:transparent;border-color:var(--dn);color:var(--dn);font-weight:700}
+button.red:hover:not(:disabled){background:var(--dn);border-color:var(--dn);color:#fff}
+input[type=range]{accent-color:var(--ac);padding:0;border:0;background:none;width:100%}
+input[type=checkbox]{accent-color:var(--ac);width:calc(19*var(--u));height:calc(19*var(--u));margin:0}
+.row{display:flex;align-items:center;gap:calc(9*var(--u));margin-top:calc(8*var(--u))}
+.row>.sp{flex:1}
+/* readouts */
+.rds{display:grid;gap:calc(11*var(--u)) calc(10*var(--u))}
+.rd{border-left:2px solid var(--l2);padding-left:calc(9*var(--u));min-width:0}
+.rd b{display:block;font-size:calc(17*var(--u));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb{display:block;height:calc(3*var(--u));margin-top:calc(4*var(--u));background:var(--ln)}
+.mb i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.bar{height:calc(9*var(--u));border:1px solid var(--ln);background:#05080b repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--ln) calc(10% - 1px) 10%)}
+.bar i{display:block;height:100%;width:0;background:var(--ac);box-shadow:0 0 calc(8*var(--u)) var(--ac);transition:width .4s}
+/* live view */
+.view{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:#020406;border:1px solid var(--ln)}
+.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#none{color:var(--mu);letter-spacing:.16em;text-align:center;text-transform:uppercase}
+.lamp{display:inline-block;width:.6em;height:.6em;margin-right:.45em;border-radius:50%;background:var(--l2)}
+.lamp.rec{background:var(--dn);box-shadow:0 0 .5em var(--dn);animation:bl 1.6s steps(1) infinite}
+@keyframes bl{50%{opacity:.3}}
+#live .rds{grid-template-columns:repeat(5,minmax(0,1fr)) auto auto;align-items:center;margin-top:calc(11*var(--u))}
+#sys .rds{grid-template-columns:repeat(6,minmax(0,1fr))}
+#rec .rds{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:calc(11*var(--u))}
+/* clip list */
+#clips{flex:1;min-height:calc(90*var(--u));margin:calc(10*var(--u)) 0 0;padding:0;overflow:auto;list-style:none;border:1px solid var(--ln);background:#070b0f}
+#clips li{display:flex}
+#clips li button{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:calc(10*var(--u));padding:calc(6*var(--u)) calc(10*var(--u));border:0;border-bottom:1px solid var(--ln);background:none;text-align:left}
+#clips li button.sel{background:#101920;color:var(--ac);box-shadow:inset 2px 0 var(--ac)}
+#clips li.note{padding:calc(12*var(--u));color:var(--mu)}
+/* stream addresses */
+.url{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(2*var(--u)) calc(8*var(--u));align-items:center;margin-top:calc(7*var(--u))}
+.url code{color:var(--ac);font:inherit;font-size:calc(13*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.url .lb{grid-column:1/-1}
+.url button{padding:calc(2*var(--u)) calc(9*var(--u));font-size:calc(13*var(--u))}
+#who{margin:calc(9*var(--u)) 0 0;padding:0;list-style:none;font-size:calc(13*var(--u))}
+#who li{display:flex;justify-content:space-between;gap:calc(8*var(--u));padding:calc(3*var(--u)) 0;border-top:1px solid var(--ln);white-space:nowrap}
+.set{display:grid;grid-template-columns:auto minmax(0,1fr) calc(42*var(--u));gap:calc(8*var(--u)) calc(10*var(--u));align-items:center}
+.set select{grid-column:2/-1}
+.set output{text-align:right}
+.small{font-size:calc(13*var(--u))}
+/* dialog and messages */
+dialog{max-width:min(calc(560*var(--u)),92vw);padding:calc(20*var(--u));color:var(--tx);background:#0b131a;border:1px solid var(--l2);border-left:3px solid var(--dn)}
+dialog::backdrop{background:#000a}
+dialog p{margin:0 0 calc(16*var(--u))}
+#msg{position:fixed;z-index:9;left:50%;bottom:calc(22*var(--u));transform:translateX(-50%);max-width:92vw;padding:calc(10*var(--u)) calc(16*var(--u));background:#0b131a;border:1px solid var(--l2);border-left:3px solid var(--ok);box-shadow:0 .4rem 1.6rem #000}
+#msg.bad{border-left-color:var(--dn)}
+/* phones and portrait screens: one column that scrolls */
+@media (max-aspect-ratio:1/1),(max-width:900px){
+  :root{--u:min(calc(100vw/430),1.3px)}
+  body{height:auto;overflow:auto}
+  .frame{display:block;width:100%;height:auto}
+  .top{flex-wrap:wrap}
+  .ann{margin:0;width:100%}
+  .cell{flex:1;min-width:0;padding:calc(5*var(--u)) calc(8*var(--u))}
+  .cell b{overflow:hidden;text-overflow:ellipsis;font-size:calc(14*var(--u))}
+  main,.col{display:flex;flex-direction:column}
+  .pnl{width:100%;flex:none}
+  .view{flex:none;aspect-ratio:4/3}
+  #live .rds,#sys .rds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #clips{flex:none;height:calc(260*var(--u))}
+  button,input,select{min-height:calc(42*var(--u))}
+  input[type=checkbox]{min-height:0}
+  .url button{min-height:calc(34*var(--u))}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="frame">
+<header class="top">
+  <h1><b>EAGLEEYE</b>Flight deck</h1><span id="ver"></span>
+  <div class="ann">
+    <div class="cell"><span class="lb">Link</span><b id="link" class="wn">CONNECTING</b></div>
+    <div class="cell"><span class="lb">Camera</span><b id="cam">—</b></div>
+    <div class="cell"><span class="lb">Recorder</span><b id="recs">—</b></div>
+    <div class="cell"><span class="lb">LAN stream</span><b id="lans">—</b></div>
+    <div class="cell"><span class="lb">Uptime</span><b id="up">—</b></div>
+  </div>
+</header>
+<main>
+<div class="col">
+  <section class="pnl grow" id="live">
+    <h2 class="ph"><i>LV</i><em id="vt" style="font-style:normal">Live view</em><span id="vs"></span></h2>
+    <div class="view"><span id="none">Connecting to camera</span><img id="img" alt="Camera picture" hidden></div>
+    <div class="rds">
+      <div class="rd"><span class="lb">Frame rate</span><b id="fps">—</b></div>
+      <div class="rd"><span class="lb">Resolution</span><b id="res">—</b></div>
+      <div class="rd" title="From the camera taking the picture to the network accepting it"><span class="lb">Latency</span><b id="lat">—</b></div>
+      <div class="rd"><span class="lb">Last frame</span><b id="size">—</b></div>
+      <div class="rd"><span class="lb">Errors</span><b id="errs">—</b></div>
+      <button id="snap">SNAPSHOT</button><button id="back" class="pri" hidden>LIVE</button>
+    </div>
+  </section>
+  <section class="pnl" id="sys">
+    <h2 class="ph"><i>SY</i>System · ESP32</h2>
+    <div class="rds">
+      <div class="rd"><span class="lb">Core 0</span><b id="c0">—</b><span class="mb"><i id="c0b"></i></span></div>
+      <div class="rd"><span class="lb">Core 1</span><b id="c1">—</b><span class="mb"><i id="c1b"></i></span></div>
+      <div class="rd"><span class="lb">Heap free</span><b id="hp">—</b><span class="mb"><i id="hpb"></i></span></div>
+      <div class="rd"><span class="lb">Largest block</span><b id="lg">—</b></div>
+      <div class="rd"><span class="lb">Heap low mark</span><b id="mn">—</b></div>
+      <div class="rd"><span class="lb">PSRAM free</span><b id="ps">—</b><span class="mb"><i id="psb"></i></span></div>
+      <div class="rd"><span class="lb">Signal</span><b id="rssi">—</b><span class="mb"><i id="rssib"></i></span></div>
+      <div class="rd"><span class="lb">Channel</span><b id="ch">—</b></div>
+      <div class="rd"><span class="lb">Address</span><b id="ip">—</b></div>
+      <div class="rd" title="Uncalibrated: useful as a trend only"><span class="lb">Chip temp</span><b id="temp">—</b></div>
+      <div class="rd"><span class="lb">Firmware</span><b id="fw">—</b></div>
+      <div class="rd"><span class="lb">OTA slot</span><b id="slot">—</b></div>
+    </div>
+  </section>
+</div>
+<div class="col">
+  <section class="pnl grow" id="rec">
+    <h2 class="ph"><i>RC</i>Recording<span id="rst"></span></h2>
+    <div class="rds">
+      <div class="rd"><span class="lb">Current clip</span><b id="cur">—</b></div>
+      <div class="rd"><span class="lb">Clips</span><b id="cnt">—</b></div>
+      <div class="rd"><span class="lb">Oldest</span><b id="old">—</b></div>
+      <div class="rd"><span class="lb">Newest</span><b id="new">—</b></div>
+    </div>
+    <div class="bar"><i id="sdb"></i></div>
+    <div class="row small"><span id="sdu">—</span><span class="sp"></span><span class="mu" id="sdm"></span></div>
+    <ul id="clips"><li class="note">Loading clips</li></ul>
+    <div class="row"><button id="more" hidden>OLDER</button><button id="reload">REFRESH</button><span class="sp"></span><button id="format" class="red">FORMAT SD</button></div>
+  </section>
+</div>
+<div class="col">
+  <section class="pnl grow" id="net">
+    <h2 class="ph"><i>NW</i>Network · Frigate</h2>
+    <label class="row" style="margin-top:0"><input type="checkbox" id="lan"> LAN stream port <span id="port"></span></label>
+    <div class="small mu" style="margin-top:calc(6*var(--u))">Plain HTTP with its own password, for an NVR. Not encrypted: use it only on a network you trust.</div>
+    <div id="urls"></div>
+    <div class="row"><button id="newpw">NEW PASSWORD</button></div>
+    <ul id="who"></ul>
+  </section>
+  <section class="pnl" id="cfg">
+    <h2 class="ph"><i>CF</i>Settings</h2>
+    <div class="set">
+      <label for="sr">Resolution</label><select id="sr"></select>
+      <label for="sq">Quality</label><input id="sq" type="range"><output id="sqo"></output>
+      <label for="sf">Stream FPS</label><input id="sf" type="range"><output id="sfo"></output>
+      <label for="sl">Flash LED</label><select id="sl"><option value="1">Wi-Fi status</option><option value="0">Off</option><option value="2">On</option></select>
+      <label for="sb">LED level</label><input id="sb" type="range" min="1" max="255"><output id="sbo"></output>
+    </div>
+    <div class="row"><span class="small mu">Resolution also applies to recordings</span><span class="sp"></span><button id="save" class="pri">APPLY</button></div>
+    <form id="wifi" autocomplete="off">
+      <div class="row"><input id="ssid" aria-label="Wi-Fi network" placeholder="Wi-Fi network" maxlength="31" style="flex:1"><input id="pass" aria-label="Wi-Fi password" type="password" autocomplete="new-password" placeholder="Password" maxlength="63" style="flex:1"><button>SAVE</button></div>
+    </form>
+  </section>
+  <section class="pnl" id="ota">
+    <h2 class="ph"><i>FW</i>Firmware update<span id="ost"></span></h2>
+    <div class="small" id="oinf">—</div>
+    <div class="row"><input id="file" type="file" accept=".bin" aria-label="Firmware file" style="flex:1"><button id="send">INSTALL</button></div>
+    <div class="bar" style="margin-top:calc(9*var(--u))"><i id="op"></i></div>
+  </section>
+</div>
+</main>
+</div>
+<dialog id="ask"><p id="askt"></p><div class="row"><span class="sp"></span><button id="no">CANCEL</button><button id="yes" class="red"></button></div></dialog>
+<div id="msg" role="status" hidden></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const set=(id,v)=>{$(id).textContent=v==null?'—':v},bar=(id,p)=>{$(id).style.width=Math.max(0,Math.min(100,p||0))+'%'};
+const bytes=n=>n==null?'—':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(1)+' GB';
+const span=s=>{const p=n=>String(n).padStart(2,'0'),d=Math.floor(s/86400);return(d?d+'d ':'')+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
+const when=t=>t==null?'No clock':new Date(t*1000).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+let S=null,C=null,token='',playing=0,timer=0,clipBefore=0,lastClip=-1,busy=false,failures=0;
+
+let msgTimer;
+function say(text,bad){const m=$('msg');m.textContent=text;m.className=bad?'bad':'';m.hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>m.hidden=true,5000)}
+function ask(text,action){return new Promise(done=>{const d=$('ask');$('askt').textContent=text;$('yes').textContent=action;
+  $('yes').onclick=()=>{d.close();done(true)};$('no').onclick=()=>d.close();d.onclose=()=>done(false);d.showModal();$('no').focus()})}
+async function api(path,form,ms){
+  const r=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(ms||8000),...(form?{method:'POST',body:new URLSearchParams(form)}:{})});
+  if(!r.ok)throw Error(await r.text()||r.status);
+  return r}
+
+/* picture: live, or one clip */
+function show(src){const i=$('img');clearTimeout(timer);i.src=src+(src.includes('?')?'&':'?')+'t='+Date.now()}
+function live(){playing=0;$('back').hidden=true;set('vt','Live view');mark();
+  if(!S||!S.camera_ready||document.hidden){stop(S&&!S.camera_ready?'Camera offline':'Connecting to camera');return}
+  show('/stream?token='+token)}
+function stop(text){const i=$('img');i.removeAttribute('src');i.hidden=true;set('none',text);$('none').hidden=false}
+function play(n){playing=n;$('back').hidden=false;set('vt','Clip '+n);mark();set('none','Loading clip '+n);show('/recording?seq='+n+'&token='+token)}
+$('img').onload=()=>{$('img').hidden=false;$('none').hidden=true};
+$('img').onerror=()=>{if(playing){stop('Clip finished');return}stop('Reconnecting');clearTimeout(timer);timer=setTimeout(live,3000)};
+$('back').onclick=live;
+$('snap').onclick=async()=>{try{const b=await(await api('/snapshot.jpg')).blob(),a=el('a');a.href=URL.createObjectURL(b);a.download='eagleeye-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}catch(e){say('No snapshot: '+e.message,1)}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!playing)stop('Paused')}else{poll();if(!playing)live()}});
+
+/* status */
+function render(s){
+  const cam=s.camera_ready,mine=s.clients.find(c=>c.kind==(playing?'playback':'console'));
+  $('link').className='on';set('link','ONLINE');
+  $('cam').className=cam?'on':'off';set('cam',cam?'READY':'OFFLINE');
+  $('recs').className=s.sd_recording?'on':s.sd_mounted?'wn':'off';set('recs',s.sd_recording?'RECORDING':s.sd_mounted?'IDLE':'NO CARD');
+  const n=s.clients.filter(c=>c.kind=='lan').length;$('lans').className=s.lan_stream?'on':'mu';set('lans',s.lan_stream?n+' / '+s.lan_max+' CLIENTS':'OFF');
+  set('up',span(s.uptime_s));set('ver',s.version);
+  set('fps',mine?(mine.fps_x10/10).toFixed(1)+' fps':null);set('lat',mine&&!playing?mine.latency_ms+' ms':null);
+  set('res',s.width?s.width+'×'+s.height:null);set('size',bytes(s.last_frame_bytes));
+  set('errs',s.error_count);$('errs').className=s.error_count?'off':'';
+  for(const c of[0,1]){const v=s['cpu_core'+c+'_percent'];set('c'+c,v==null?null:v+' %');bar('c'+c+'b',v)}
+  set('hp',bytes(s.internal_free));bar('hpb',s.internal_free/s.internal_total*100);
+  set('lg',bytes(s.largest_internal));set('mn',bytes(s.internal_min));
+  set('ps',bytes(s.psram_free));bar('psb',s.psram_free/s.psram_total*100);
+  set('rssi',s.rssi_dbm==null?null:s.rssi_dbm+' dBm');bar('rssib',s.rssi_dbm==null?0:(s.rssi_dbm+90)/.6);
+  set('ch',s.wifi_channel);set('ip',s.wifi_ip);set('temp',s.temp_c+' °C');set('fw',s.version);set('slot',s.partition);
+  set('rst',s.sd_model||'');
+  const now=s.sd_current;set('cur',now?'#'+now+' · '+s.sd_current_s+' s':null);
+  set('cnt',s.sd_mounted?s.sd_clips.toLocaleString():null);
+  set('old',s.sd_clips?when(s.sd_oldest_time):null);set('new',s.sd_clips?when(s.sd_latest_time):null);
+  const used=s.sd_total-s.sd_free;bar('sdb',s.sd_mounted&&s.sd_total?used/s.sd_total*100:0);
+  set('sdu',s.sd_mounted?bytes(used)+' used · '+bytes(s.sd_free)+' free':'No card mounted');
+  set('sdm',s.sd_recording?bytes(s.sd_write_bps)+'/s':'');
+  const w=$('who');w.replaceChildren(...(s.clients.length?s.clients:[null]).map(c=>{const l=el('li');
+    if(!c)l.append(el('span','mu','No stream clients'));
+    else l.append(el('span','',c.ip+' · '+{lan:'NVR',console:'browser',playback:'clip'}[c.kind]),el('span','mu',(c.fps_x10/10).toFixed(1)+' fps · '+span(c.s)));return l}));
+  if(s.sd_mounted&&s.sd_latest+':'+s.sd_clips!=lastClip){lastClip=s.sd_latest+':'+s.sd_clips;loadClips()}
+  if(!s.sd_mounted&&lastClip!='none'){lastClip='none';$('clips').replaceChildren(el('li','note','No card. Insert a FAT32 card and restart, or use Format SD to set one up.'))}
+}
+async function poll(){
+  if(busy||document.hidden)return;busy=true;
+  try{const s=await(await api('/stats')).json(),was=S;S=s;failures=0;render(s);
+    if(s.clock==null||Math.abs(s.clock-Date.now()/1000)>5)api('/time',{epoch:Math.floor(Date.now()/1000)}).catch(()=>{});
+    if(token!=s.stream_token||!was||was.camera_ready!=s.camera_ready){token=s.stream_token;if(!playing)live()}
+    if(!was||was.uptime_s>s.uptime_s){loadConfig();loadOta()}
+  }catch(e){if(++failures>1){$('link').className='off';set('link','LOST')}}
+  finally{busy=false}}
+
+/* clips */
+function mark(){for(const b of $('clips').querySelectorAll('button'))b.classList.toggle('sel',+b.dataset.n==playing)}
+async function loadClips(older){
+  try{const r=await(await api('/clips'+(older?'?before='+clipBefore:''),null,20000)).json(),list=$('clips');
+    if(!older)list.replaceChildren();
+    if(!older&&!r.clips.length)list.append(el('li','note','No finished clips yet'));
+    for(const c of r.clips){const l=el('li'),b=el('button');b.dataset.n=c.seq;b.onclick=()=>play(c.seq);
+      b.append(el('span','','#'+c.seq),el('span','',when(c.time)),el('span','mu',bytes(c.bytes)));l.append(b);list.append(l);clipBefore=c.seq}
+    $('more').hidden=!r.more;mark()
+  }catch(e){say('Could not list clips: '+e.message,1)}}
+$('reload').onclick=()=>loadClips();$('more').onclick=()=>loadClips(1);
+$('format').onclick=async()=>{if(!await ask('Format the SD card? This erases every recording and every other file on it. It cannot be undone.','ERASE CARD'))return;
+  $('format').disabled=true;say('Formatting…');
+  try{await api('/format',{ok:1},120000);say('SD card formatted');lastClip=-1}catch(e){say('Format failed: '+e.message,1)}$('format').disabled=false};
+
+/* settings and stream addresses */
+function copy(text){const done=()=>say('Copied, with the real password'),old=()=>{const t=el('textarea');t.value=text;document.body.append(t);t.select();document.execCommand('copy');t.remove();done()};
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,old);else old()}
+function applyConfig(c){C=c;
+  $('sr').replaceChildren(...c.resolutions.map((r,i)=>{const o=el('option','',r);o.value=i;return o}));$('sr').value=c.resolution;
+  Object.assign($('sq'),{min:c.quality_min,max:c.quality_max});$('sq').value=c.quality;
+  Object.assign($('sf'),{min:c.fps_min,max:c.fps_max});$('sf').value=c.fps;
+  $('sl').value=c.led;$('sb').value=c.led_level;outs();
+  $('lan').checked=c.lan;set('port',c.lan_port);
+  const host=(S&&S.wifi_ip||location.hostname)+':'+c.lan_port,url=(p,path)=>'http://'+c.stream_user+':'+p+'@'+host+path,
+    rows=[['Stream',p=>url(p,'/stream')],['Snapshot',p=>url(p,'/snapshot.jpg')],['go2rtc source for Frigate',p=>'ffmpeg:'+url(p,'/stream')+'#video=h264']];
+  $('urls').replaceChildren(...rows.map(([name,f])=>{const d=el('div','url'),b=el('button','','COPY');b.setAttribute('aria-label','Copy '+name);b.onclick=()=>copy(f(c.stream_password));
+    d.append(el('span','lb',name),el('code','',f('••••••')),b);return d}));
+  $('urls').style.opacity=c.lan?1:.45}
+const outs=()=>{set('sqo',$('sq').value);set('sfo',$('sf').value);set('sbo',$('sb').value)};
+for(const i of['sq','sf','sb'])$(i).oninput=outs;
+async function loadConfig(){try{applyConfig(await(await api('/settings')).json())}catch(e){say('Could not read settings: '+e.message,1)}}
+async function change(form,done){try{applyConfig(await(await api('/settings',form,15000)).json());say(done);setTimeout(poll,500)}catch(e){say('Not saved: '+e.message,1);loadConfig()}}
+$('save').onclick=()=>change({resolution:$('sr').value,quality:$('sq').value,fps:$('sf').value,led:$('sl').value,led_level:$('sb').value},'Settings applied');
+$('lan').onchange=async()=>{const on=$('lan').checked;
+  if(on&&!await ask('Open the LAN stream? Pictures and the stream password then cross your network unencrypted. The console itself stays on HTTPS.','OPEN PORT')){$('lan').checked=false;return}
+  change({lan:on?1:0},on?'LAN stream open':'LAN stream closed')};
+$('newpw').onclick=async()=>{if(await ask('Create a new stream password? Your NVR stops receiving pictures until you give it the new address.','NEW PASSWORD'))change({new_password:1},'New stream password set')};
+$('wifi').onsubmit=async e=>{e.preventDefault();const ssid=$('ssid').value,password=$('pass').value;
+  if(!ssid||password.length<8){say('Enter the network name and a password of at least 8 characters',1);return}
+  if(!await ask('Save these Wi-Fi details and restart? The console login becomes the new Wi-Fi password, and the certificate is replaced.','SAVE AND RESTART'))return;
+  try{await api('/credentials',{ssid,password});$('pass').value='';say('Saved. The camera is restarting.')}catch(x){say('Not saved: '+x.message,1)}};
+
+/* firmware */
+const STATES={0:'NEW',1:'ON TRIAL',2:'CONFIRMED',3:'INVALID',4:'ABORTED'};
+async function loadOta(){try{const o=await(await api('/ota-status')).json();
+  set('ost',STATES[o.ota_state]||'FLASHED BY USB');
+  set('oinf','Running '+o.running_partition+' ('+o.running_version+'). '+(o.next_version?'Other slot '+o.next_partition+': '+o.next_version+(o.fallback_ready?', can roll back.':', not a rollback target.'):'Other slot is empty: no rollback.'));return o}catch(e){}}
+$('send').onclick=async()=>{const f=$('file').files[0];if(!f){say('Choose a firmware .bin first',1);return}
+  if(!await ask('Install '+f.name+' ('+bytes(f.size)+') and restart? If the new firmware does not start properly, the camera returns to this one.','INSTALL'))return;
+  const before=S&&S.partition,x=new XMLHttpRequest;$('send').disabled=true;if(!playing)stop('Updating firmware');
+  x.upload.onprogress=e=>bar('op',e.loaded/e.total*100);
+  const end=(t,bad)=>{say(t,bad);$('send').disabled=false;bar('op',0);if(!playing)live()};
+  x.onload=async()=>{if(x.status!=200){end('Update refused: '+x.responseText,1);return}
+    say('Accepted. Restarting…');
+    for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,2000));try{const s=await(await api('/stats',null,4000)).json();
+      if(s.partition!=before){end('Now running '+s.version+' from '+s.partition);loadOta();return}
+      if(s.uptime_s<60&&i>4){end('The camera came back on the old firmware',1);loadOta();return}}catch(e){}}
+    end('The camera has not come back yet',1)};
+  x.onerror=()=>end('Upload interrupted',1);
+  x.open('PUT','/update');x.setRequestHeader('Content-Type','application/octet-stream');x.send(f)};
+
+poll();setInterval(poll,2000);
+</script>
+</body>
+</html>
