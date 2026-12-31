@@ -25,7 +25,8 @@ constexpr char NET_LOG_TARGET_IP[] = "192.168.10.38";
 constexpr uint16_t NET_LOG_TARGET_PORT = 514;
 }
 
-extern "C" void app_main()
+// Weak: the on-board tests (test/test_board) bring an app_main of their own.
+extern "C" __attribute__((weak)) void app_main()
 {
   esp_err_t result = nvs_flash_init();
   if (result == ESP_ERR_NVS_NO_FREE_PAGES || result == ESP_ERR_NVS_NEW_VERSION_FOUND)
