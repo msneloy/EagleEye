@@ -14,7 +14,7 @@ Results on 31 December 2026:
 | --- | ---: | ---: | ---: |
 | Host | 81 | 0 | 0 |
 | Board | 7 | 0 | 0 |
-| HIL | 45 | 0 | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
+| HIL | 51 | 0 | 0 |
 
 Updates were tested by hand over Wi-Fi: with a cut-off upload, random data, one
 flipped bit, a 12 second pause halfway, the dashboard's **Install** button, and
@@ -131,4 +131,6 @@ whole run, because each new HTTPS connection takes the board about a second.
 
 A test for a bug that is not fixed yet is marked `xfail(strict=True)`: it is
 expected to fail. Once the bug is fixed the test passes, and `strict` turns that
-into a failure, so the mark gets removed.
+into a failure, so the mark gets removed. There are none at the moment. The last one
+was [issue 2](https://github.com/msneloy/EagleEye/issues/2), a silent client that
+blocked the console; `test_unfinished_handshakes_do_not_block_others` now guards it.

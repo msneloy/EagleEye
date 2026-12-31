@@ -29,8 +29,9 @@ To use the camera with Frigate, see [docs/frigate.md](docs/frigate.md).
   console or the recorder.
 - Continuous 10 FPS camera recording in one-minute encrypted clips, with
   oldest-first deletion when storage needs room.
-- Recording and one live view at 10 FPS at the same time, at 800x600 and the
-  highest JPEG quality. With two viewers all three drop to about 8 FPS.
+- Recording and one live view at 10 FPS at the same time, at 800x600, as long as
+  a picture stays below about 30 KB. How large it gets depends on the scene: see
+  the table below. With two viewers all three drop to about 8 FPS.
 - HTTPS web console protected by HTTP Basic authentication using the current
   Wi-Fi password. The HTTPS certificate and SD encryption key are unique to
   this device and stored in its NVS partition.
@@ -61,8 +62,8 @@ runs out. That last one was tested by raising the limit, not by waiting until
 | Free internal RAM, idle | 54,527 | 116,835 |
 | Lowest free internal RAM, one viewer | 24,400 | 74,008 |
 
-Recording and showing 800x600 at the highest quality, about 29 KB per picture,
-with one viewer:
+Recording and showing 800x600 at the highest quality, with one viewer and a plain
+scene of about 29 KB per picture:
 
 | | Before | Now |
 | --- | ---: | ---: |
@@ -79,9 +80,19 @@ with one viewer:
 smallest free internal RAM to 56,000 bytes, and a separate run that included an
 update reached 48,040.
 
-Known problem: a client that connects to port 443 and sends nothing blocks the
-console for about 5 seconds
-([issue 2](https://github.com/msneloy/EagleEye/issues/2)).
+A scene with more detail makes larger pictures, and those take longer to encrypt
+and to write. The quality slider makes up for it:
+
+| Quality on the dashboard | Picture | Recording | Live view |
+| ---: | ---: | ---: | ---: |
+| 100 % | 43 KB | 6.4 FPS | 7.2 FPS |
+| 94 % | 37 KB | 7.8 FPS | 8.6 FPS |
+| 88 % | 34 KB | 9.0 FPS | 7.9 FPS |
+| 75 % | 28 KB | 10.0 FPS | 9.7 FPS |
+
+Known limit: the console answers one request at a time. A client that finishes
+the TLS handshake, sends half a request and then stops makes the others wait for
+up to 5 seconds. Streams that are open and the recorder have their own tasks.
 
 The SD card is mounted without auto-formatting. The browser's **Format SD Card**
 button initializes an unformatted card or explicitly erases and reformats an
@@ -122,6 +133,7 @@ regenerates the certificate for the new address.
 | Pure logic | `components/eagle_core/` | Rules and formats without ESP-IDF, tested on a PC. |
 | Recording | `src/sd_recording.cpp`, `src/clip_crypto.cpp` | Non-destructive FAT mounting, one-minute AES-GCM clips, and oldest-first loop retention. |
 | HTTPS and OTA | `src/app_httpd.cpp` | Authenticated console, local-subnet authorization, telemetry, encrypted stream playback, format control, and OTA image validation with rollback. |
+| HTTPS server | `src/https_server.cpp` | TLS for ESP-IDF's web server, with a handshake that blocks nobody. |
 | TLS memory | `src/tls_memory.cpp` | Keeps the TLS send buffer in fast internal memory. |
 | TLS identity | `src/tls_identity.cpp` | Per-device self-signed ECDSA certificate and key stored in NVS. |
 | ML foundation | `src/ml_service.cpp` | TensorFlow Lite Micro integration point; model selection is deferred. |
@@ -158,6 +170,23 @@ Three smaller things helped. The firmware is built for speed instead of for
 debugging. The recorder has the same priority as a live view, so neither
 starves the other. And the camera offers half as many pictures again as anybody
 needs, so a picture that comes late can be replaced by the next one.
+
+### How it works: a silent visitor cannot block the console
+
+One task answers all console requests. ESP-IDF's own HTTPS server does the whole
+TLS handshake in that task as soon as somebody connects, and waits for each
+answer. A client that connected and said nothing made everybody else wait.
+Browsers do that without meaning harm: they open spare connections.
+
+`src/https_server.cpp` does the handshake in steps. The server already watches all
+its connections and wakes up when one has data. Each time, the handshake goes as
+far as that data allows, and then the server goes back to the others. A silent
+client costs one connection slot and a few bytes. When the slots run out, the
+connection that was unused for longest is closed.
+
+To get there it steps in front of one function inside ESP-IDF, with the linker
+option `--wrap`. That function is not part of the public interface, so check this
+file first when you update ESP-IDF.
 
 ### How it works: the time in a clip
 
