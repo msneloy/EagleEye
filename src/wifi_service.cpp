@@ -281,6 +281,11 @@ esp_err_t wifi_service_start(const char *ssid,
     return result;
   }
 
+  // The default power-save mode lets the radio sleep between beacons, which
+  // added about 200 ms to every round trip. This camera is on mains power.
+  result = esp_wifi_set_ps(WIFI_PS_NONE);
+  if (result != ESP_OK) ESP_LOGW(TAG, "Could not disable Wi-Fi power save: %s", esp_err_to_name(result));
+
   ESP_LOGI(TAG, "Connecting to configured Wi-Fi network");
   const EventBits_t bits = xEventGroupWaitBits(wifi_event_group,
                                                 CONNECTED_BIT,

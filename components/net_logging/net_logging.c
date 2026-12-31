@@ -3,6 +3,7 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/param.h>
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_netif.h"
 #include "lwip/inet.h"
@@ -37,7 +38,8 @@ static struct sockaddr_in dest_addr;
 static vprintf_like_t previous_vprintf = vprintf;
 static SemaphoreHandle_t init_mutex = NULL;
 
-static log_history_entry_t log_history[LOG_HISTORY_SIZE];
+// About 52 KB: allocated in PSRAM, since internal RAM is what this chip lacks.
+static log_history_entry_t *log_history = NULL;
 static size_t log_history_head = 0;
 static size_t log_history_count = 0;
 static SemaphoreHandle_t history_mutex = NULL;
@@ -75,7 +77,7 @@ static void log_task(void *arg)
                        (struct sockaddr *)&dest_addr, sizeof(dest_addr));
             }
 
-            if (history_mutex && xSemaphoreTake(history_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
+            if (log_history && history_mutex && xSemaphoreTake(history_mutex, pdMS_TO_TICKS(10)) == pdTRUE) {
                 log_history[log_history_head].len = entry.len;
                 log_history[log_history_head].timestamp = (uint32_t)(esp_log_timestamp());
                 if (entry.len >= LOG_HISTORY_MAX_LEN) {
@@ -128,6 +130,9 @@ esp_err_t net_logging_init(const char *target_ip, uint16_t target_port)
     }
     xSemaphoreTake(init_mutex, portMAX_DELAY);
 
+    if (log_history == NULL) {
+        log_history = heap_caps_calloc(LOG_HISTORY_SIZE, sizeof(*log_history), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    }
     if (log_queue != NULL) {
         xSemaphoreGive(init_mutex);
         return ESP_ERR_INVALID_STATE;

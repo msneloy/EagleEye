@@ -1,4 +1,7 @@
 CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+# Optimise for speed. The default is a debug build, and encrypting every picture
+# for the browser and again for the SD card keeps both cores busy.
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
 CONFIG_ESP32_SPIRAM_SUPPORT=y
 CONFIG_SPIRAM_USE_MALLOC=y
 CONFIG_SPIRAM_SPEED_40M=y
@@ -19,3 +22,27 @@ CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER=y
 CONFIG_LWIP_IPV6=n
+
+# TLS buffers (about 20 KB per connection) live in PSRAM. Internal RAM could
+# hold only two HTTPS connections, and a live view plus the console needs more.
+# The one exception, the small send buffer, is in src/tls_memory.cpp.
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+# Console (3 internal + 5 clients), LAN stream (3 + 4) and the UDP log.
+CONFIG_LWIP_MAX_SOCKETS=16
+
+# Network buffers go to PSRAM first. Each stream can queue 16 KB, so that one
+# lost packet is repaired by the packets behind it (fast retransmit) and does
+# not stall the picture until the 1.5 s timer runs out.
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=10
+CONFIG_LWIP_TCP_SND_BUF_DEFAULT=16384
+# The option above raises these; a camera mostly sends, so keep them small.
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=8
+CONFIG_ESP_WIFI_RX_BA_WIN=6
+CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4
+
+# lwIP counts its retransmit timer in ticks of twice this interval, and its
+# rounding never lets the timer fall below the starting value. The defaults
+# (250 / 1500) froze the picture for 1.5 s after each lost last packet.
+CONFIG_LWIP_TCP_TMR_INTERVAL=100
+CONFIG_LWIP_TCP_RTO_TIME=400

@@ -7,3 +7,11 @@ cred.h
 sdkconfig
 sdkconfig.old
 sdkconfig.esp32cam
+
+generated/
+test/host/build/
+
+# Hardware test suite
+.venv/
+__pycache__/
+/hil/*.xml

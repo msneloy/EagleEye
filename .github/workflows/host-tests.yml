@@ -1,0 +1,19 @@
+name: Host tests
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run
+        run: ./test/host/run.sh
+      - name: Keep the JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-tests-junit
+          path: test/host/build/report.xml
