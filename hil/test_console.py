@@ -78,7 +78,8 @@ def test_newest_clip_plays(console):
     stats = console.stats()
     if not stats["sd_mounted"]:
         pytest.skip("no SD card in the board")
-    clips = console.get("/clips", timeout=20).json()["clips"]
+    # A clip that a restart cut short can hold a single picture. Leave those out.
+    clips = [clip for clip in console.get("/clips", timeout=20).json()["clips"] if clip["bytes"] > 200_000]
     if not clips:
         pytest.skip("no finished clip yet: wait a minute")
     path = f"/recording?seq={clips[0]['seq']}&token={stats['stream_token']}"
