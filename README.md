@@ -5,6 +5,20 @@ The firmware uses PlatformIO, ESP-IDF, and FreeRTOS. Camera access, Wi-Fi,
 HTTPS, recording, and status indication are separated so future AI workers can consume
 camera frames without coupling inference to networking.
 
+## The dashboard
+
+Open the camera's address in a browser and log in. This is what you get:
+
+![The dashboard: gauges and graphs next to the picture, with tabs for recordings, network and settings](docs/images/dashboard.gif)
+
+*This is the real dashboard page, but not real footage: the car park and the cat
+are drawn, and the numbers come from a stand-in for the camera, set close to what
+the board measured. Nothing in the picture is detected by the camera. Stills:
+[1920x1080](docs/images/dashboard-1920x1080.png),
+[1280x720](docs/images/dashboard-1280x720.png).*
+
+To use the camera with Frigate, see [docs/frigate.md](docs/frigate.md).
+
 ## Current capabilities and limits
 
 - MJPEG live view at 320x240, 480x320, 640x480 or 800x600, at a frame rate and
@@ -32,14 +46,6 @@ camera frames without coupling inference to networking.
 - Espressif TensorFlow Lite Micro is included and linked as the ML foundation.
   There is no model and no inference: the camera detects nothing by itself.
   Frigate can, on another computer.
-
-![The dashboard: gauges and graphs next to the picture, with tabs for recordings, network and settings](docs/images/dashboard.gif)
-
-*This is the real dashboard page, but not real footage: the car park and the cat
-are drawn, and the numbers come from a stand-in for the camera, set close to what
-the board measured. Nothing in the picture is detected by the camera. Stills:
-[1920x1080](docs/images/dashboard-1920x1080.png),
-[1280x720](docs/images/dashboard-1280x720.png).*
 
 Tested on a real board on 31 December 2026, including recording to an 8 GB SD
 card, playing clips back, **Format SD** and deleting the oldest clips when space
