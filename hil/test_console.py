@@ -70,7 +70,7 @@ def test_silent_client_does_not_block_others(console):
         time.sleep(0.3)
         started = time.monotonic()
         console.get("/stats", timeout=30)
-        assert time.monotonic() - started < 6
+        assert time.monotonic() - started < 3  # about 1 without the silent client
 
 
 @pytest.mark.sdcard
