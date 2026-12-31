@@ -15,6 +15,8 @@ camera frames without coupling inference to networking.
   console or the recorder.
 - Continuous 10 FPS camera recording in one-minute encrypted clips, with
   oldest-first deletion when storage needs room.
+- Recording and one live view at 10 FPS at the same time, at 800x600 and the
+  highest JPEG quality. With two viewers all three drop to about 8 FPS.
 - HTTPS web console protected by HTTP Basic authentication using the current
   Wi-Fi password. The HTTPS certificate and SD encryption key are unique to
   this device and stored in its NVS partition.
@@ -31,7 +33,13 @@ camera frames without coupling inference to networking.
   There is no model and no inference: the camera detects nothing by itself.
   Frigate can, on another computer.
 
-![The dashboard, an earlier version, on a real board without an SD card](docs/images/dashboard-1920x1080.png)
+![The dashboard: gauges and graphs next to the picture, with tabs for recordings, network and settings](docs/images/dashboard.gif)
+
+*This is the real dashboard page, but not real footage: the car park and the cat
+are drawn, and the numbers come from a stand-in for the camera, set close to what
+the board measured. Nothing in the picture is detected by the camera. Stills:
+[1920x1080](docs/images/dashboard-1920x1080.png),
+[1280x720](docs/images/dashboard-1280x720.png).*
 
 Tested on a real board on 31 December 2026, including recording to an 8 GB SD
 card, playing clips back, **Format SD** and deleting the oldest clips when space
@@ -46,6 +54,24 @@ runs out. That last one was tested by raising the limit, not by waiting until
 | `/stats` during a live view | no answer | answers |
 | Free internal RAM, idle | 54,527 | 116,835 |
 | Lowest free internal RAM, one viewer | 24,400 | 74,008 |
+
+Recording and showing 800x600 at the highest quality, about 29 KB per picture,
+with one viewer:
+
+| | Before | Now |
+| --- | ---: | ---: |
+| Recording | 4.4 FPS | 10.0 FPS |
+| Live view | 7.4 FPS | 9.9 FPS |
+| CPU load, both cores | 99.8 % | 82 % |
+| Longest gap when an old clip is deleted | 4.7 s | 0.4 s |
+| Free internal RAM | 99,263 | 86,815 |
+| Largest free block | 47,104 | 47,104 |
+| Lowest free internal RAM | 63,548 | 64,196 |
+| Free PSRAM | 3.37 MB | 3.53 MB |
+
+"Before" had the live view set to 20 FPS, "Now" to 10. Two viewers lower the
+smallest free internal RAM to 56,000 bytes, and a separate run that included an
+update reached 48,040.
 
 Known problem: a client that connects to port 443 and sends nothing blocks the
 console for about 5 seconds
@@ -90,6 +116,7 @@ regenerates the certificate for the new address.
 | Pure logic | `components/eagle_core/` | Rules and formats without ESP-IDF, tested on a PC. |
 | Recording | `src/sd_recording.cpp`, `src/clip_crypto.cpp` | Non-destructive FAT mounting, one-minute AES-GCM clips, and oldest-first loop retention. |
 | HTTPS and OTA | `src/app_httpd.cpp` | Authenticated console, local-subnet authorization, telemetry, encrypted stream playback, format control, and OTA image validation with rollback. |
+| TLS memory | `src/tls_memory.cpp` | Keeps the TLS send buffer in fast internal memory. |
 | TLS identity | `src/tls_identity.cpp` | Per-device self-signed ECDSA certificate and key stored in NVS. |
 | ML foundation | `src/ml_service.cpp` | TensorFlow Lite Micro integration point; model selection is deferred. |
 | Public interfaces | `include/` | Service contracts shared by startup and consumers. |
@@ -110,6 +137,33 @@ plays it as MJPEG over HTTPS. The SD card itself has a FAT32 filesystem so it
 can be mounted for explicit formatting and capacity checks, but its recordings
 are encrypted. An interrupted `.TMP` file is discarded at boot. Formatting
 erases all card contents, not only recordings.
+
+### How it works: recording and live view at the same time
+
+Every picture is encrypted twice: once for the browser and once for the SD card.
+That was the bottleneck, and most of it was memory, not arithmetic. The board has
+4 MB of usable PSRAM, which is slow, and about 300 KB of internal memory, which
+is fast. Encrypting 32 KB where it lies in PSRAM took 28 to 43 ms. Copying it in
+4 KB steps to internal memory and encrypting it there takes about 22 ms, and gives
+exactly the same bytes. The recorder does this in `src/clip_crypto.cpp`, and
+`src/tls_memory.cpp` does the same for the browser connection.
+
+Three smaller things helped. The firmware is built for speed instead of for
+debugging. The recorder has the same priority as a live view, so neither
+starves the other. And the camera offers half as many pictures again as anybody
+needs, so a picture that comes late can be replaced by the next one.
+
+### How it works: the time in a clip
+
+Each picture in a clip has a number: its place in time, in steps of a tenth of a
+second. If the recorder misses pictures, the numbers skip: 1, 2, 5, 6. The player
+shows each picture at its own time, so a minute of recording plays for a minute.
+
+Playing a clip while the board is recording is too much for 10 FPS at the highest
+quality. The player then skips pictures instead of slowing down. In a test, a
+one-minute clip took 61.5 seconds and showed 6.5 pictures per second. Without
+skipping, it took 91 seconds. Clips from older firmware still play, but if pictures
+were missed when they were recorded, they play too fast: the time was not stored.
 
 ### How it works: the dashboard
 
@@ -135,7 +189,8 @@ first closes its live picture, and the board needs a moment to free that place.
 If the clip is refused, the page tries again for a few seconds.
 
 On a wide screen everything is drawn on a 1920x1080 frame and scaled as one. A
-phone gets one scrolling column ([screenshot](docs/images/dashboard-phone.png)).
+phone gets one scrolling column ([screenshot](docs/images/dashboard-phone.png),
+also with drawn footage).
 
 ## Dependencies and build
 

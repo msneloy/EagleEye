@@ -12,7 +12,7 @@ Results on 31 December 2026:
 
 | Set | Passed | Skipped | Known bug |
 | --- | ---: | ---: | ---: |
-| Host | 77 | 0 | 0 |
+| Host | 81 | 0 | 0 |
 | Board | 7 | 0 | 0 |
 | HIL | 45 | 0 | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
 
@@ -22,6 +22,10 @@ a firmware changed so that it never joins the network.
 
 **Format SD** was tested by hand, from the dashboard: an 8 GB card took 6.5
 seconds and recording started again by itself.
+
+Speed was measured with a script that opens live views and reads `/stats`: the
+results are in the [README](../README.md). A clip was played to its end and timed
+while the board was recording.
 
 Not tested: a card that filled up by itself. The board test raises the limit of
 what must stay free instead, because filling 7 GB takes too long.
@@ -39,7 +43,7 @@ So the same files compile into the firmware and into a program for your computer
 
 | File | Decides |
 | --- | --- |
-| `clip_store` | Clip names and numbers, which clips to delete, the bytes of the file format |
+| `clip_store` | Clip names and numbers, which clips to delete, the time of each picture, the bytes of the file format |
 | `http_request` | Whether a login is right, whether a form value is valid |
 | `json_writer` | The JSON the dashboard reads |
 | `frame_pacer` | Which pictures to skip to hold a frame rate |
