@@ -16,8 +16,10 @@ Results on 31 December 2026:
 | Board | 6 | 0 | 0 |
 | HIL | 45 | 0 | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
 
-Not tested on the board: **Format SD**, and deleting old clips on a card that is
-really full. The host tests cover the rule that picks the clips.
+**Format SD** was tested by hand, from the dashboard: an 8 GB card took 6.5
+seconds and recording started again by itself. Not tested on the board: deleting
+old clips on a card that is really full. The host tests cover the rule that
+picks the clips.
 
 ## Host tests
 

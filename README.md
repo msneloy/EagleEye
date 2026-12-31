@@ -34,8 +34,8 @@ camera frames without coupling inference to networking.
 ![The dashboard, an earlier version, on a real board without an SD card](docs/images/dashboard-1920x1080.png)
 
 Tested on a real board on 31 December 2026, including recording to an 8 GB SD
-card and playing clips back. Not tested: **Format SD**, and deleting old clips
-on a card that is really full (the rule for it has host tests). See
+card, playing clips back and **Format SD**. Not tested: deleting old clips on a
+card that is really full (the rule for it has host tests). See
 [docs/testing.md](docs/testing.md) for what was tested and how, and
 [docs/baseline.md](docs/baseline.md) for the state before.
 
@@ -113,13 +113,25 @@ erases all card contents, not only recordings.
 ### How it works: the dashboard
 
 The page is one file, `web/index.html`, with its styles and script inside. A
-build step compresses it from 27 KB to about 10 KB and stores it in flash. It
+build step compresses it from 42 KB to about 14 KB and stores it in flash. It
 loads nothing from the internet, so it also works offline.
 
 Every two seconds the page asks for `/stats`, a small JSON reply, and fills in
 the numbers. It pauses while its tab is hidden. The picture is a plain `<img>`
 pointing at `/stream`. The camera has no clock and no internet access to get the
 time, so the page sends the browser's time once; clips are dated with it.
+
+The form of each number follows what it is for. A load or a temperature has a
+top end, so it gets a gauge. Memory is a part of a whole, so it gets a bar, with
+a white tick at the most that was ever in use. Frame rate, latency and frame
+size matter over time, so they get graphs. The board stores no history: the
+page remembers the last two minutes of `/stats` replies, and reloading it starts
+the graphs again. Green is normal, amber means look, red means wrong or
+recording.
+
+The board serves two browser streams at once. When you open a clip, the page
+first closes its live picture, and the board needs a moment to free that place.
+If the clip is refused, the page tries again for a few seconds.
 
 On a wide screen everything is drawn on a 1920x1080 frame and scaled as one. A
 phone gets one scrolling column ([screenshot](docs/images/dashboard-phone.png)).
