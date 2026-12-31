@@ -3,34 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#06090c">
+<meta name="theme-color" content="#040a06">
 <title>EagleEye</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%2306090c'/><circle cx='8' cy='8' r='5' fill='none' stroke='%23ffb000' stroke-width='2'/><circle cx='8' cy='8' r='1.5' fill='%23ffb000'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23040a06'/><circle cx='8' cy='8' r='5' fill='none' stroke='%233dfc84' stroke-width='2'/><circle cx='8' cy='8' r='1.5' fill='%233dfc84'/></svg>">
 <style>
 /* Drawn on a 1920x1080 frame and scaled as one: 1u is one pixel of that frame.
    Sizes are calc(N*var(--u)), so the panel grows and shrinks and never reflows.
-   Phones and portrait screens get one scrolling column (end of this sheet). */
+   Phones and portrait screens get one scrolling column (end of this sheet).
+   Green is the normal state. Amber means look, red means wrong or recording. */
 :root{--u:min(calc(100vw/1920),calc(100vh/1080));
-  --bg:#06090c;--ln:#1b2731;--l2:#2a3b49;--tx:#d3e1ea;--mu:#6d8393;--ac:#ffb000;--ok:#3ddc84;--dn:#ff4545;
+  --bg:#040a06;--pn:#07110b;--in:#030805;--ln:#15301f;--l2:#27573a;--tx:#cdf3d9;--mu:#76a78a;--ac:#3dfc84;--da:#2fb866;--wn:#ffb830;--dn:#ff5252;
   --g:calc(14*var(--u))}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{color-scheme:dark;-webkit-text-size-adjust:100%}
-body{margin:0;height:100vh;overflow:hidden;color:var(--tx);font:calc(15*var(--u))/1.4 ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
-  background:var(--bg);background-image:linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px);background-size:calc(34*var(--u)) calc(34*var(--u))}
+body{margin:0;height:100vh;overflow:hidden;color:var(--tx);font:calc(16*var(--u))/1.4 ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  background:var(--bg);background-image:linear-gradient(rgba(61,252,132,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(61,252,132,.03) 1px,transparent 1px);background-size:calc(34*var(--u)) calc(34*var(--u))}
 .frame{display:grid;grid-template-rows:auto minmax(0,1fr);width:min(100vw,calc(100vh*16/9));height:100vh;margin:0 auto}
-/* header: brand, annunciators */
-.top{display:flex;align-items:center;gap:calc(20*var(--u));padding:calc(9*var(--u)) var(--g);background:linear-gradient(#0f171f,#0a1016);border-bottom:1px solid var(--l2)}
-h1{margin:0;font-size:calc(15*var(--u));letter-spacing:.14em;font-weight:600;color:#93a8b8;text-transform:uppercase;white-space:nowrap}
-h1 b{color:var(--ac);font-size:1.75em;font-weight:800;letter-spacing:.06em;margin-right:.35em}
-#ver{color:var(--mu);font-size:calc(12*var(--u));letter-spacing:.1em}
+/* header: brand, facts that rarely change, state lamps */
+.top{display:flex;align-items:center;gap:calc(14*var(--u));padding:calc(8*var(--u)) var(--g);background:linear-gradient(#0a1b11,#06100a);border-bottom:1px solid var(--l2)}
+h1{display:flex;margin:0;font-size:calc(33*var(--u));line-height:1;font-weight:800;cursor:default}
+h1 span{display:inline-block;width:1.12ch;text-align:center;color:var(--ac);text-shadow:0 0 .35em rgba(61,252,132,.45);animation:wave 5s calc(var(--i)*.11s) ease-in-out infinite}
+h1 span.sc{color:var(--da);text-shadow:none;animation:none}
+h1 span.lk{animation:lock .5s ease-out}
+@keyframes wave{0%,16%,100%{transform:none;color:var(--ac)}8%{transform:translateY(-.13em);color:#e6ffef}}
+@keyframes lock{0%{color:#fff;transform:scale(1.35);text-shadow:0 0 .7em var(--ac)}100%{color:var(--ac);transform:none}}
 /* the eye: follows the pointer, blinks, shuts when the camera is lost */
-#eye{height:calc(44*var(--u));margin-right:calc(-8*var(--u));overflow:visible}
+#eye{flex:none;height:calc(46*var(--u));overflow:visible}
 #eye path{fill:none;stroke:var(--ac);stroke-width:2.2;stroke-linejoin:round}
 #eye .brow{stroke-width:3.4;stroke-linecap:round;transition:transform .3s}
-#eye .ball{fill:#0d0a02;stroke:none}
-#eye .ir{fill:var(--ac)}#eye .pu{fill:#050301}#eye .gl{fill:#fff}
-#eye .rays circle{fill:none;stroke:#7a4b00;stroke-width:3.4;stroke-dasharray:1.1 2.1}
+#eye .ball{fill:#020a05;stroke:none}
+#eye .ir{fill:var(--ac)}#eye .pu{fill:#010502}#eye .gl{fill:#fff}
+#eye .rays circle{fill:none;stroke:#0b6b33;stroke-width:3.4;stroke-dasharray:1.1 2.1}
 #eye .rays{transform-origin:33px 21px;animation:turn 24s linear infinite}
 #eye .lids{transform-origin:32px 21px;animation:blink 6.5s infinite}
 #iris{transition:transform .18s ease-out}
@@ -39,203 +43,258 @@ h1 b{color:var(--ac);font-size:1.75em;font-weight:800;letter-spacing:.06em;margi
 @keyframes blink{0%,92%,95.5%,100%{transform:none}93.7%{transform:scaleY(.07)}}
 @keyframes turn{to{transform:rotate(360deg)}}
 @keyframes hot{50%{fill:var(--dn)}}
-h1 b{background:linear-gradient(100deg,var(--ac) 44%,#fff3cf 50%,var(--ac) 56%) 100% 0/300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:glint 7s ease-in-out infinite}
-@keyframes glint{0%,70%{background-position:100% 0}100%{background-position:0 0}}
-.ann{display:flex;gap:calc(7*var(--u));margin-left:auto}
-.cell{display:flex;flex-direction:column;justify-content:center;gap:calc(2*var(--u));min-width:calc(104*var(--u));padding:calc(5*var(--u)) calc(12*var(--u));border:1px solid var(--ln);background:#070c10}
-.cell b{font-size:calc(15*var(--u));font-weight:600;white-space:nowrap}
-.lb{font-size:calc(12*var(--u));letter-spacing:.16em;color:var(--mu);text-transform:uppercase;white-space:nowrap}
-.on{color:var(--ok)}.off{color:var(--dn)}.wn{color:var(--ac)}.mu{color:var(--mu)}
-/* panels: ORION's corner brackets and two-letter tags */
-main{display:grid;grid-template-columns:minmax(0,1000fr) minmax(0,430fr) minmax(0,430fr);gap:var(--g);min-height:0;padding:var(--g)}
+.facts,.ann{display:flex}
+.facts{flex:1;justify-content:space-evenly}
+.ann{gap:calc(7*var(--u))}
+.cell{display:flex;flex-direction:column;justify-content:center;gap:calc(1*var(--u));min-width:0}
+.cell b{font-size:calc(16*var(--u));font-weight:600;white-space:nowrap}
+.ann .cell{min-width:calc(112*var(--u));padding:calc(4*var(--u)) calc(11*var(--u));border:1px solid var(--ln);background:var(--in)}
+.lb{font-size:calc(14*var(--u));letter-spacing:.06em;color:var(--mu);white-space:nowrap}
+.on{color:var(--ac)}.off{color:var(--dn)}.wn{color:var(--wn)}.mu{color:var(--mu)}
+/* panels */
+main{display:grid;grid-template-columns:minmax(0,1fr) calc(627*var(--u));gap:var(--g);min-height:0;padding:var(--g)}
 .col{display:flex;flex-direction:column;gap:var(--g);min-height:0;min-width:0}
-.pnl{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:calc(12*var(--u)) calc(15*var(--u)) calc(14*var(--u));background:linear-gradient(180deg,#0e151c,#0a1016);border:1px solid var(--ln)}
+.pnl{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:calc(12*var(--u)) calc(14*var(--u));background:linear-gradient(180deg,#0a180f,var(--pn));border:1px solid var(--ln)}
 .pnl::before,.pnl::after{content:"";position:absolute;width:calc(11*var(--u));height:calc(11*var(--u));border:solid var(--ac);opacity:.75;pointer-events:none}
 .pnl::before{top:-1px;left:-1px;border-width:2px 0 0 2px}
 .pnl::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0}
-.ph{display:flex;align-items:center;gap:calc(9*var(--u));margin:0 0 calc(10*var(--u));font:inherit;font-size:calc(13*var(--u));letter-spacing:.2em;color:var(--mu);text-transform:uppercase;white-space:nowrap}
-.ph i{font-style:normal;color:var(--ac);border:1px solid var(--l2);padding:0 calc(6*var(--u))}
-.ph::after{content:"";order:1;flex:1;height:1px;background:var(--ln)}
-.ph span{order:2;letter-spacing:.1em}
+.ph{display:flex;align-items:center;gap:calc(14*var(--u));margin:0 0 calc(10*var(--u));white-space:nowrap}
+h2{margin:0;font-size:calc(17*var(--u));font-weight:600}
+.sp{flex:1}
 .grow{flex:1}
 /* controls */
-button,input,select{font:inherit;color:var(--tx);background:#070b0f;border:1px solid var(--l2);border-radius:2px;padding:calc(6*var(--u)) calc(10*var(--u));min-width:0}
-button{cursor:pointer;background:#111b24;letter-spacing:.06em;white-space:nowrap}
+button,input,select{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--l2);border-radius:2px;padding:calc(5*var(--u)) calc(11*var(--u));min-width:0}
+button{cursor:pointer;background:#0d2316;white-space:nowrap}
 button:hover:not(:disabled){border-color:var(--ac)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:1px solid var(--ac);outline-offset:1px}
-button.pri{background:var(--ac);border-color:var(--ac);color:#150e00;font-weight:800;letter-spacing:.14em}
-button.red{background:transparent;border-color:var(--dn);color:var(--dn);font-weight:700}
-button.red:hover:not(:disabled){background:var(--dn);border-color:var(--dn);color:#fff}
+button.pri{background:var(--ac);border-color:var(--ac);color:#02150a;font-weight:700}
+button.red{background:transparent;border-color:var(--dn);color:var(--dn)}
+button.red:hover:not(:disabled){background:var(--dn);color:#1a0000}
 input[type=range]{accent-color:var(--ac);padding:0;border:0;background:none;width:100%}
 input[type=checkbox]{accent-color:var(--ac);width:calc(19*var(--u));height:calc(19*var(--u));margin:0}
-.row{display:flex;align-items:center;gap:calc(9*var(--u));margin-top:calc(8*var(--u))}
-.row>.sp{flex:1}
-/* readouts */
-.rds{display:grid;gap:calc(11*var(--u)) calc(10*var(--u))}
-.rd{border-left:2px solid var(--l2);padding-left:calc(9*var(--u));min-width:0}
-.rd b{display:block;font-size:calc(17*var(--u));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mb{display:block;height:calc(3*var(--u));margin-top:calc(4*var(--u));background:var(--ln)}
-.mb i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
-.bar{height:calc(9*var(--u));border:1px solid var(--ln);background:#05080b repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),var(--ln) calc(10% - 1px) 10%)}
-.bar i{display:block;height:100%;width:0;background:var(--ac);box-shadow:0 0 calc(8*var(--u)) var(--ac);transition:width .4s}
+.row{display:flex;align-items:center;gap:calc(9*var(--u));margin-top:calc(9*var(--u))}
+.small{font-size:calc(15*var(--u))}
 /* live view */
-.view{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:#020406;border:1px solid var(--ln)}
+.view{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:#010302;border:1px solid var(--ln)}
 .view img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#none{color:var(--mu);letter-spacing:.16em;text-align:center;text-transform:uppercase}
-.osd{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:calc(16*var(--u));letter-spacing:.08em;text-shadow:0 0 3px #000,0 1px 2px #000}
-.osd span{position:absolute;padding:calc(13*var(--u)) calc(16*var(--u))}
+#none{color:var(--mu);font-size:calc(20*var(--u));text-align:center}
+.osd{position:absolute;inset:0;pointer-events:none;color:#fff;font-size:calc(18*var(--u));letter-spacing:.06em;text-shadow:0 0 3px #000,0 1px 2px #000}
+.osd span{position:absolute;padding:calc(14*var(--u)) calc(18*var(--u))}
 .osd .l{left:0}.osd .r{right:0}.osd .t{top:0}.osd .b{bottom:0}
 .lamp{display:inline-block;width:.6em;height:.6em;margin-right:.45em;border-radius:50%;background:var(--l2)}
 .lamp.rec{background:var(--dn);box-shadow:0 0 .5em var(--dn);animation:bl 1.6s steps(1) infinite}
 @keyframes bl{50%{opacity:.3}}
-#live .rds{grid-template-columns:repeat(5,minmax(0,1fr)) auto auto;align-items:center;margin-top:calc(11*var(--u))}
-#sys .rds{grid-template-columns:repeat(6,minmax(0,1fr))}
-#ip{font-size:calc(15*var(--u));letter-spacing:-.03em}
-#rec .rds{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:calc(11*var(--u))}
-/* clip list */
-#clips{flex:1;min-height:calc(90*var(--u));margin:calc(10*var(--u)) 0 0;padding:0;overflow:auto;list-style:none;border:1px solid var(--ln);background:#070b0f}
+/* gauges: a 270 degree arc, and steps for the signal */
+.gs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:calc(12*var(--u))}
+.ga{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(3*var(--u));text-align:center}
+.ga svg{width:calc(112*var(--u));height:calc(94*var(--u))}
+.ga path{fill:none;stroke-width:8;stroke-linecap:butt}
+.ga .tr{stroke:#123520}
+.va{stroke:var(--da);stroke-dasharray:0 200;transition:stroke-dasharray .5s,stroke .3s}
+.ga>b{position:absolute;top:calc(35*var(--u));left:0;right:0;font-size:calc(24*var(--u));line-height:1.2;font-weight:600}
+.va.w,.w>.f{stroke:var(--wn);background:var(--wn)}.va.d,.d>.f{stroke:var(--dn);background:var(--dn)}
+.st{display:flex;align-items:flex-end;justify-content:center;gap:calc(5*var(--u));height:calc(56*var(--u));margin-top:calc(4*var(--u))}
+.st i{width:calc(13*var(--u));height:calc(20% + var(--i)*20%);border-radius:2px 2px 0 0;background:#123520}
+.st i.f{background:var(--da)}
+.ga>b.sg{position:static;font-size:calc(19*var(--u));line-height:calc(31*var(--u))}
+/* memory: cells for internal RAM, a smooth meter for PSRAM; the tick is the peak */
+.me{margin-top:calc(13*var(--u))}
+.me>div:first-child,figcaption,.xt{display:flex;justify-content:space-between;align-items:baseline;gap:calc(8*var(--u));white-space:nowrap}
+.mt{position:relative;margin-top:calc(5*var(--u))}
+.mt .f,.mt .bk{position:absolute;inset:0;border-radius:2px;background:#123520}
+.mt .f{right:auto;width:0;background:var(--da);transition:width .5s}
+.mt.w .f{background:var(--wn)}.mt.d .f{background:var(--dn)}
+.mt .pk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx)}
+.cells{height:calc(17*var(--u))}
+.cells>div{position:absolute;inset:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(2.5% - 2px),transparent calc(2.5% - 2px) 2.5%);mask:repeating-linear-gradient(90deg,#000 0 calc(2.5% - 2px),transparent calc(2.5% - 2px) 2.5%)}
+.thin{height:calc(6*var(--u))}
+/* graphs of the last two minutes */
+.gg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:calc(18*var(--u));margin-top:calc(15*var(--u))}
+figure{margin:0;min-width:0}
+figcaption b{font-weight:600}
+.pl{position:relative;height:calc(76*var(--u));margin-top:calc(4*var(--u));cursor:crosshair}
+.pl svg{display:block;width:100%;height:100%}
+.pl path{fill:none;vector-effect:non-scaling-stroke}
+.pl .gl{stroke:var(--ln);stroke-width:1}
+.pl .li{stroke:var(--da);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.pl .fi{fill:var(--da);fill-opacity:.12}
+.pl.cols .fi{fill-opacity:1}
+.yt{position:absolute;top:0;left:calc(3*var(--u));font-size:calc(13*var(--u));line-height:1.3;color:var(--mu);text-shadow:0 0 3px var(--pn),0 0 3px var(--pn)}
+.xt{font-size:calc(13*var(--u));color:var(--mu)}
+.cr{position:absolute;top:0;bottom:0;width:1px;background:var(--mu)}
+.tip{position:absolute;z-index:2;bottom:100%;padding:calc(2*var(--u)) calc(8*var(--u));font-size:calc(14*var(--u));white-space:nowrap;background:#0d2316;border:1px solid var(--l2);pointer-events:none}
+/* tabs */
+.tabs{display:flex;gap:calc(4*var(--u));margin:calc(-12*var(--u)) calc(-14*var(--u)) calc(13*var(--u));border-bottom:1px solid var(--ln);background:var(--in)}
+.tabs button{flex:1;padding:calc(10*var(--u)) 0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--mu)}
+.tabs button[aria-selected=true]{color:var(--tx);border-color:var(--ac);background:var(--pn)}
+.tab{flex:1;display:flex;flex-direction:column;min-height:0;overflow:auto}
+/* recordings: how full the card is, the clip being written, the list */
+.sd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:calc(20*var(--u));align-items:center}
+.ring{position:relative;width:calc(112*var(--u));height:calc(112*var(--u))}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke:#123520;stroke-width:9}
+.ring circle.va{stroke:var(--da)}.ring circle.va.w{stroke:var(--wn)}
+.ring div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring b{font-size:calc(21*var(--u));line-height:1.2}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:calc(6*var(--u)) calc(14*var(--u))}
+.kv b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clips{flex:1;min-height:calc(90*var(--u));margin:calc(12*var(--u)) 0 0;padding:0;overflow:auto;list-style:none;border:1px solid var(--ln);background:var(--in);scrollbar-color:var(--l2) transparent}
 #clips li{display:flex}
-#clips li button{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:calc(10*var(--u));padding:calc(6*var(--u)) calc(10*var(--u));border:0;border-bottom:1px solid var(--ln);background:none;text-align:left}
-#clips li button.sel{background:#101920;color:var(--ac);box-shadow:inset 2px 0 var(--ac)}
+#clips li button{flex:1;display:grid;grid-template-columns:5em 1fr auto;gap:calc(10*var(--u));padding:calc(6*var(--u)) calc(11*var(--u));border:0;border-bottom:1px solid var(--ln);background:none;text-align:left}
+#clips li button:hover{background:#0b1c12}
+#clips li button.sel{background:#0f2a1a;color:var(--ac)}
 #clips li.note{padding:calc(12*var(--u));color:var(--mu)}
 /* stream addresses */
-.url{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(2*var(--u)) calc(8*var(--u));align-items:center;margin-top:calc(7*var(--u))}
-.url code{color:var(--ac);font:inherit;font-size:calc(13*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.url{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:calc(2*var(--u)) calc(10*var(--u));align-items:center;margin-top:calc(9*var(--u))}
+.url code{color:var(--ac);font:inherit;font-size:calc(15*var(--u));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .url .lb{grid-column:1/-1}
-.url button{padding:calc(2*var(--u)) calc(9*var(--u));font-size:calc(13*var(--u))}
-#who{margin:calc(9*var(--u)) 0 0;padding:0;list-style:none;font-size:calc(13*var(--u))}
-#who li{display:flex;justify-content:space-between;gap:calc(8*var(--u));padding:calc(3*var(--u)) 0;border-top:1px solid var(--ln);white-space:nowrap}
-.set{display:grid;grid-template-columns:auto minmax(0,1fr) calc(42*var(--u));gap:calc(8*var(--u)) calc(10*var(--u));align-items:center}
+.url button{padding:calc(2*var(--u)) calc(10*var(--u))}
+#who{margin:calc(12*var(--u)) 0 0;padding:0;list-style:none}
+#who li{display:flex;justify-content:space-between;gap:calc(8*var(--u));padding:calc(4*var(--u)) 0;border-top:1px solid var(--ln);white-space:nowrap}
+.set{display:grid;grid-template-columns:auto minmax(0,1fr) 3em;gap:calc(11*var(--u)) calc(14*var(--u));align-items:center}
 .set select{grid-column:2/-1}
 .set output{text-align:right}
-.small{font-size:calc(13*var(--u))}
+#wifi{margin-top:calc(16*var(--u));padding-top:calc(4*var(--u));border-top:1px solid var(--ln)}
 /* dialog and messages */
-dialog{max-width:min(calc(560*var(--u)),92vw);padding:calc(20*var(--u));color:var(--tx);background:#0b131a;border:1px solid var(--l2);border-left:3px solid var(--dn)}
+dialog{max-width:min(calc(560*var(--u)),92vw);padding:calc(20*var(--u));color:var(--tx);background:#0a180f;border:1px solid var(--l2)}
 dialog::backdrop{background:#000a}
 dialog p{margin:0 0 calc(16*var(--u))}
-#msg{position:fixed;z-index:9;left:50%;bottom:calc(22*var(--u));transform:translateX(-50%);max-width:92vw;padding:calc(10*var(--u)) calc(16*var(--u));background:#0b131a;border:1px solid var(--l2);border-left:3px solid var(--ok);box-shadow:0 .4rem 1.6rem #000}
-#msg.bad{border-left-color:var(--dn)}
+#msg{position:fixed;z-index:9;left:50%;bottom:calc(22*var(--u));transform:translateX(-50%);max-width:92vw;padding:calc(10*var(--u)) calc(16*var(--u));background:#0d2316;border:1px solid var(--ac);box-shadow:0 .4rem 1.6rem #000}
+#msg.bad{border-color:var(--dn)}
 /* phones and portrait screens: one column that scrolls */
 @media (max-aspect-ratio:1/1),(max-width:900px){
   :root{--u:min(calc(100vw/430),1.3px)}
   body{height:auto;overflow:auto}
   .frame{display:block;width:100%;height:auto}
-  .top{flex-wrap:wrap}
-  #ver,#osf{display:none} /* both are shown further down */
-  .ann{display:grid;grid-template-columns:repeat(6,1fr);margin:0;width:100%}
-  .cell{grid-column:span 2;min-width:0;padding:calc(5*var(--u)) calc(8*var(--u))}
-  .cell:nth-child(n+4){grid-column:span 3}
+  .top{flex-wrap:wrap;row-gap:calc(10*var(--u))}
+  .ann,.facts{display:grid;flex:none;width:100%;gap:calc(6*var(--u))}
+  .ann{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .facts{grid-template-columns:repeat(3,minmax(0,1fr));order:1}
+  .ann .cell{min-width:0;padding:calc(4*var(--u)) calc(7*var(--u))}
   .cell b{overflow:hidden;text-overflow:ellipsis;font-size:calc(14*var(--u))}
+  .lb{font-size:calc(13*var(--u));letter-spacing:0}
   main,.col{display:flex;flex-direction:column}
   .pnl{width:100%;flex:none}
   .view{flex:none;aspect-ratio:4/3}
-  #live .rds,#sys .rds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .osd{font-size:calc(14*var(--u))}
+  .osd span{padding:calc(8*var(--u)) calc(10*var(--u))}
+  .me>div:first-child{flex-wrap:wrap}
+  .small,#who{font-size:calc(14*var(--u))}
+  #sigw{letter-spacing:-.04em}
+  .gs{gap:0}
+  .ga svg{width:calc(92*var(--u));height:calc(77*var(--u))}
+  .ga>b{top:calc(28*var(--u));font-size:calc(20*var(--u))}
+  .st{height:calc(44*var(--u))}
+  .ga>b.sg{font-size:calc(15*var(--u));line-height:calc(26*var(--u))}
+  .gg{grid-template-columns:minmax(0,1fr)}
+  .tabs button{font-size:calc(14*var(--u))}
+  .tab{overflow:visible}
   #clips{flex:none;height:calc(260*var(--u))}
   button,input,select{min-height:calc(42*var(--u))}
   input[type=checkbox]{min-height:0}
   .url button{min-height:calc(34*var(--u))}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,h1 span{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div class="frame">
 <header class="top">
-  <svg id="eye" viewBox="0 0 64 40" aria-hidden="true"><path class="brow" d="M3 13 33 3 61 10"/><g class="lids"><clipPath id="lid"><path d="M3 22Q30 3 61 19 34 41 3 22Z"/></clipPath><path class="ball" d="M3 22Q30 3 61 19 34 41 3 22Z"/><g clip-path="url(#lid)"><g id="iris"><circle class="ir" cx="33" cy="21" r="11"/><g class="rays"><circle cx="33" cy="21" r="8.2"/></g><circle class="pu" cx="33" cy="21" r="4.4"/><circle class="gl" cx="36" cy="18" r="1.6"/></g></g><path class="rim" d="M3 22Q30 3 61 19 34 41 3 22Z"/></g></svg><h1><b>EAGLEEYE</b>Surveillance</h1><span id="ver"></span>
+  <svg id="eye" viewBox="0 0 64 40" aria-hidden="true"><path class="brow" d="M3 13 33 3 61 10"/><g class="lids"><clipPath id="lid"><path d="M3 22Q30 3 61 19 34 41 3 22Z"/></clipPath><path class="ball" d="M3 22Q30 3 61 19 34 41 3 22Z"/><g clip-path="url(#lid)"><g id="iris"><circle class="ir" cx="33" cy="21" r="11"/><g class="rays"><circle cx="33" cy="21" r="8.2"/></g><circle class="pu" cx="33" cy="21" r="4.4"/><circle class="gl" cx="36" cy="18" r="1.6"/></g></g><path class="rim" d="M3 22Q30 3 61 19 34 41 3 22Z"/></g></svg>
+  <h1 id="logo" aria-label="EagleEye"><span aria-hidden="true" style="--i:0">E</span><span aria-hidden="true" style="--i:1">A</span><span aria-hidden="true" style="--i:2">G</span><span aria-hidden="true" style="--i:3">L</span><span aria-hidden="true" style="--i:4">E</span><span aria-hidden="true" style="--i:5">E</span><span aria-hidden="true" style="--i:6">Y</span><span aria-hidden="true" style="--i:7">E</span></h1>
+  <div class="facts">
+    <div class="cell"><span class="lb">Address</span><b id="ip">—</b></div>
+    <div class="cell"><span class="lb">Channel</span><b id="ch">—</b></div>
+    <div class="cell"><span class="lb">Firmware</span><b id="fw">—</b></div>
+    <div class="cell"><span class="lb">Slot</span><b id="slot">—</b></div>
+    <div class="cell"><span class="lb">SD card</span><b id="card">—</b></div>
+    <div class="cell"><span class="lb">Uptime</span><b id="up">—</b></div>
+  </div>
   <div class="ann">
-    <div class="cell"><span class="lb">Link</span><b id="link" class="wn">CONNECTING</b></div>
+    <div class="cell"><span class="lb">Link</span><b id="link" class="wn">WAIT</b></div>
     <div class="cell"><span class="lb">Camera</span><b id="cam">—</b></div>
     <div class="cell"><span class="lb">Recorder</span><b id="recs">—</b></div>
-    <div class="cell"><span class="lb">LAN stream</span><b id="lans">—</b></div>
-    <div class="cell"><span class="lb">Uptime</span><b id="up">—</b></div>
+    <div class="cell" title="Clients connected, of the most it allows"><span class="lb">LAN stream</span><b id="lans">—</b></div>
   </div>
 </header>
 <main>
+<section class="pnl" id="live">
+  <div class="ph"><h2 id="vt">Camera feed</h2><span class="sp"></span><span class="mu" title="Failed captures since the start">Errors <b id="errs">—</b></span><button id="snap">Snapshot</button><button id="back" class="pri" hidden>Back to live</button></div>
+  <div class="view"><span id="none">Connecting to camera</span><img id="img" alt="Camera picture" hidden><div class="osd" id="osd" hidden><span class="l t">CAM 01 <b id="osm"></b></span><span class="r t"><i class="lamp" id="osl"></i><b id="osr"></b></span><span class="l b" id="ost2"></span><span class="r b" id="osf"></span></div></div>
+</section>
 <div class="col">
-  <section class="pnl grow" id="live">
-    <h2 class="ph"><i>01</i><em id="vt" style="font-style:normal">Camera feed</em><span id="vs"></span></h2>
-    <div class="view"><span id="none">Connecting to camera</span><img id="img" alt="Camera picture" hidden><div class="osd" id="osd" hidden><span class="l t">CAM 01 <b id="osm"></b></span><span class="r t"><i class="lamp" id="osl"></i><b id="osr"></b></span><span class="l b" id="ost2"></span><span class="r b" id="osf"></span></div></div>
-    <div class="rds">
-      <div class="rd"><span class="lb">Frame rate</span><b id="fps">—</b></div>
-      <div class="rd"><span class="lb">Resolution</span><b id="res">—</b></div>
-      <div class="rd" title="From the camera taking the picture to the network accepting it"><span class="lb">Latency</span><b id="lat">—</b></div>
-      <div class="rd"><span class="lb">Last frame</span><b id="size">—</b></div>
-      <div class="rd"><span class="lb">Errors</span><b id="errs">—</b></div>
-      <button id="snap">SNAPSHOT</button><button id="back" class="pri" hidden>LIVE</button>
+  <section class="pnl" id="sys" aria-label="Board and stream health">
+    <div class="gs">
+      <div class="ga"><svg viewBox="0 0 100 84" aria-hidden="true"><path class="tr" d="M21.7 78.3A40 40 0 1 1 78.3 78.3"/><path class="va" id="c0g" pathLength="100" d="M21.7 78.3A40 40 0 1 1 78.3 78.3"/></svg><b id="c0">—</b><span class="lb">Core 0 load</span></div>
+      <div class="ga"><svg viewBox="0 0 100 84" aria-hidden="true"><path class="tr" d="M21.7 78.3A40 40 0 1 1 78.3 78.3"/><path class="va" id="c1g" pathLength="100" d="M21.7 78.3A40 40 0 1 1 78.3 78.3"/></svg><b id="c1">—</b><span class="lb">Core 1 load</span></div>
+      <div class="ga" title="Uncalibrated: useful as a trend only"><svg viewBox="0 0 100 84" aria-hidden="true"><path class="tr" d="M21.7 78.3A40 40 0 1 1 78.3 78.3"/><path class="va" id="tempg" pathLength="100" d="M21.7 78.3A40 40 0 1 1 78.3 78.3"/></svg><b id="temp">—</b><span class="lb">Chip temp</span></div>
+      <div class="ga"><div class="st" id="sig" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></div><b class="sg" id="rssi">—</b><span class="lb" id="sigw">Signal</span></div>
+    </div>
+    <div class="me" title="The white tick marks the most that was ever in use"><div><span class="lb">Internal RAM in use</span><span class="small" id="hp">—</span></div><div class="mt cells" id="hpm"><div><i class="bk"></i><i class="f"></i></div><i class="pk"></i></div></div>
+    <div class="me" title="The white tick marks the most that was ever in use"><div><span class="lb">PSRAM in use</span><span class="small" id="ps">—</span></div><div class="mt thin" id="psm"><i class="bk"></i><i class="f"></i><i class="pk"></i></div></div>
+    <div class="gg">
+      <figure class="gr"><figcaption><span class="lb">Frame rate</span><b id="gfv">—</b></figcaption><div class="pl" id="gf" tabindex="0" role="img"><svg viewBox="0 0 120 100" preserveAspectRatio="none" aria-hidden="true"><path class="gl" d="M0 .5H120M0 50H120M0 99.5H120"/><path class="fi"/><path class="li"/></svg><span class="yt"></span><i class="cr" hidden></i><span class="tip" hidden></span></div><div class="xt"><span>2 min ago</span><span>now</span></div></figure>
+      <figure class="gr" title="From the camera taking the picture to the network accepting it"><figcaption><span class="lb">Latency</span><b id="glv">—</b></figcaption><div class="pl" id="gl" tabindex="0" role="img"><svg viewBox="0 0 120 100" preserveAspectRatio="none" aria-hidden="true"><path class="gl" d="M0 .5H120M0 50H120M0 99.5H120"/><path class="fi"/><path class="li"/></svg><span class="yt"></span><i class="cr" hidden></i><span class="tip" hidden></span></div><div class="xt"><span>2 min ago</span><span>now</span></div></figure>
+      <figure class="gr"><figcaption><span class="lb">Frame size</span><b id="gsv">—</b></figcaption><div class="pl" id="gs" tabindex="0" role="img"><svg viewBox="0 0 120 100" preserveAspectRatio="none" aria-hidden="true"><path class="gl" d="M0 .5H120M0 50H120M0 99.5H120"/><path class="fi"/><path class="li"/></svg><span class="yt"></span><i class="cr" hidden></i><span class="tip" hidden></span></div><div class="xt"><span>2 min ago</span><span>now</span></div></figure>
     </div>
   </section>
-  <section class="pnl" id="sys">
-    <h2 class="ph"><i>SY</i>System · ESP32</h2>
-    <div class="rds">
-      <div class="rd"><span class="lb">Core 0</span><b id="c0">—</b><span class="mb"><i id="c0b"></i></span></div>
-      <div class="rd"><span class="lb">Core 1</span><b id="c1">—</b><span class="mb"><i id="c1b"></i></span></div>
-      <div class="rd"><span class="lb">Heap free</span><b id="hp">—</b><span class="mb"><i id="hpb"></i></span></div>
-      <div class="rd"><span class="lb">Largest block</span><b id="lg">—</b></div>
-      <div class="rd"><span class="lb">Heap low mark</span><b id="mn">—</b></div>
-      <div class="rd"><span class="lb">PSRAM free</span><b id="ps">—</b><span class="mb"><i id="psb"></i></span></div>
-      <div class="rd"><span class="lb">Signal</span><b id="rssi">—</b><span class="mb"><i id="rssib"></i></span></div>
-      <div class="rd"><span class="lb">Channel</span><b id="ch">—</b></div>
-      <div class="rd"><span class="lb">Address</span><b id="ip">—</b></div>
-      <div class="rd" title="Uncalibrated: useful as a trend only"><span class="lb">Chip temp</span><b id="temp">—</b></div>
-      <div class="rd"><span class="lb">Firmware</span><b id="fw">—</b></div>
-      <div class="rd"><span class="lb">OTA slot</span><b id="slot">—</b></div>
+  <section class="pnl grow">
+    <div class="tabs" role="tablist"><button role="tab" id="t-rec" aria-controls="rec">Recordings</button><button role="tab" id="t-net" aria-controls="net">Network</button><button role="tab" id="t-cfg" aria-controls="cfg">Settings</button><button role="tab" id="t-ota" aria-controls="ota">Firmware</button></div>
+    <div class="tab" id="rec" role="tabpanel" aria-labelledby="t-rec">
+      <div class="sd">
+        <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="va" id="sdg" pathLength="100" cx="50" cy="50" r="44"/></svg><div><b id="sdp">—</b><span class="lb">full</span></div></div>
+        <div>
+          <div class="kv">
+            <div><span class="lb">Free space</span><b id="sdu">—</b></div><div><span class="lb">Clips</span><b id="cnt">—</b></div>
+            <div><span class="lb">Oldest clip</span><b id="old">—</b></div><div><span class="lb">Writing</span><b id="sdm">—</b></div>
+          </div>
+          <div class="me" style="margin-top:calc(8*var(--u))"><div><span class="lb">Current clip</span><span class="small" id="cur">—</span></div><div class="mt thin" id="cum"><i class="bk"></i><i class="f"></i></div></div>
+        </div>
+      </div>
+      <ul id="clips"><li class="note">Loading clips</li></ul>
+      <div class="row"><button id="more" hidden>Older clips</button><button id="reload">Refresh</button><span class="sp"></span><button id="format" class="red">Format SD</button></div>
     </div>
-  </section>
-</div>
-<div class="col">
-  <section class="pnl grow" id="rec">
-    <h2 class="ph"><i>RC</i>Recording<span id="rst"></span></h2>
-    <div class="rds">
-      <div class="rd"><span class="lb">Current clip</span><b id="cur">—</b></div>
-      <div class="rd"><span class="lb">Clips</span><b id="cnt">—</b></div>
-      <div class="rd"><span class="lb">Oldest</span><b id="old">—</b></div>
-      <div class="rd"><span class="lb">Newest</span><b id="new">—</b></div>
+    <div class="tab" id="net" role="tabpanel" aria-labelledby="t-net" hidden>
+      <label class="row" style="margin-top:0"><input type="checkbox" id="lan"> LAN stream for Frigate, port <span id="port"></span></label>
+      <div class="small mu" style="margin-top:calc(6*var(--u))">Plain HTTP with its own password, for an NVR. Not encrypted: use it only on a network you trust.</div>
+      <div id="urls"></div>
+      <div class="row"><button id="newpw">New password</button></div>
+      <ul id="who"></ul>
     </div>
-    <div class="bar"><i id="sdb"></i></div>
-    <div class="row small"><span id="sdu">—</span><span class="sp"></span><span class="mu" id="sdm"></span></div>
-    <ul id="clips"><li class="note">Loading clips</li></ul>
-    <div class="row"><button id="more" hidden>OLDER</button><button id="reload">REFRESH</button><span class="sp"></span><button id="format" class="red">FORMAT SD</button></div>
-  </section>
-</div>
-<div class="col">
-  <section class="pnl grow" id="net">
-    <h2 class="ph"><i>NW</i>Network · Frigate</h2>
-    <label class="row" style="margin-top:0"><input type="checkbox" id="lan"> LAN stream port <span id="port"></span></label>
-    <div class="small mu" style="margin-top:calc(6*var(--u))">Plain HTTP with its own password, for an NVR. Not encrypted: use it only on a network you trust.</div>
-    <div id="urls"></div>
-    <div class="row"><button id="newpw">NEW PASSWORD</button></div>
-    <ul id="who"></ul>
-  </section>
-  <section class="pnl" id="cfg">
-    <h2 class="ph"><i>CF</i>Settings</h2>
-    <div class="set">
-      <label for="sr">Resolution</label><select id="sr"></select>
-      <label for="sq">Quality</label><input id="sq" type="range"><output id="sqo"></output>
-      <label for="sf">Stream FPS</label><input id="sf" type="range"><output id="sfo"></output>
-      <label for="sl">Flash LED</label><select id="sl"><option value="1">Wi-Fi status</option><option value="0">Off</option><option value="2">On</option></select>
-      <label for="sb">LED level</label><input id="sb" type="range" min="1" max="255"><output id="sbo"></output>
+    <div class="tab" id="cfg" role="tabpanel" aria-labelledby="t-cfg" hidden>
+      <div class="set">
+        <label for="sr">Resolution</label><select id="sr"></select>
+        <label for="sq">Quality</label><input id="sq" type="range"><output id="sqo"></output>
+        <label for="sf">Stream FPS</label><input id="sf" type="range"><output id="sfo"></output>
+        <label for="sl">Flash LED</label><select id="sl"><option value="1">Wi-Fi status</option><option value="0">Off</option><option value="2">On</option></select>
+        <label for="sb">LED level</label><input id="sb" type="range" min="1" max="255"><output id="sbo"></output>
+      </div>
+      <div class="row"><span class="small mu">Resolution also applies to recordings</span><span class="sp"></span><button id="save" class="pri">Apply</button></div>
+      <form id="wifi" autocomplete="off">
+        <div class="row"><input id="ssid" aria-label="Wi-Fi network" placeholder="Wi-Fi network" maxlength="31" style="flex:1"><input id="pass" aria-label="Wi-Fi password" type="password" autocomplete="new-password" placeholder="Password" maxlength="63" style="flex:1"><button>Save</button></div>
+      </form>
     </div>
-    <div class="row"><span class="small mu">Resolution also applies to recordings</span><span class="sp"></span><button id="save" class="pri">APPLY</button></div>
-    <form id="wifi" autocomplete="off">
-      <div class="row"><input id="ssid" aria-label="Wi-Fi network" placeholder="Wi-Fi network" maxlength="31" style="flex:1"><input id="pass" aria-label="Wi-Fi password" type="password" autocomplete="new-password" placeholder="Password" maxlength="63" style="flex:1"><button>SAVE</button></div>
-    </form>
-  </section>
-  <section class="pnl" id="ota">
-    <h2 class="ph"><i>FW</i>Firmware update<span id="ost"></span></h2>
-    <div class="small" id="oinf">—</div>
-    <div class="row"><input id="file" type="file" accept=".bin" aria-label="Firmware file" style="flex:1"><button id="send">INSTALL</button></div>
-    <div class="bar" style="margin-top:calc(9*var(--u))"><i id="op"></i></div>
+    <div class="tab" id="ota" role="tabpanel" aria-labelledby="t-ota" hidden>
+      <div class="kv"><div><span class="lb">State</span><b id="ost">—</b></div></div>
+      <div class="row small" id="oinf">—</div>
+      <div class="row"><input id="file" type="file" accept=".bin" aria-label="Firmware file" style="flex:1"><button id="send">Install</button></div>
+      <div class="mt thin" id="opm" style="margin-top:calc(14*var(--u))"><i class="bk"></i><i class="f"></i></div>
+    </div>
   </section>
 </div>
 </main>
 </div>
-<dialog id="ask"><p id="askt"></p><div class="row"><span class="sp"></span><button id="no">CANCEL</button><button id="yes" class="red"></button></div></dialog>
+<dialog id="ask"><p id="askt"></p><div class="row"><span class="sp"></span><button id="no">Cancel</button><button id="yes" class="red"></button></div></dialog>
 <div id="msg" role="status" hidden></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const set=(id,v)=>{$(id).textContent=v==null?'—':v},bar=(id,p)=>{$(id).style.width=Math.max(0,Math.min(100,p||0))+'%'};
+const set=(id,v)=>{$(id).textContent=v==null?'—':v},pct=p=>Math.max(0,Math.min(100,p||0));
+/* meters: level() colours one by how bad it is, arc() fills a gauge, meter() a bar */
+const level=(e,bad)=>{e.classList.toggle('w',bad==1);e.classList.toggle('d',bad==2)};
+const arc=(id,p,bad)=>{$(id).style.strokeDasharray=pct(p)+' 200';level($(id),bad)};
+const meter=(id,p,peak,bad)=>{const m=$(id),k=m.querySelector('.pk');m.querySelector('.f').style.width=pct(p)+'%';if(k)k.style.left='calc('+pct(peak)+'% - 2px)';level(m,bad)};
 const bytes=n=>n==null?'—':n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(1)+' GB';
 const span=s=>{const p=n=>String(n).padStart(2,'0'),d=Math.floor(s/86400);return(d?d+'d ':'')+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60)};
 const when=t=>t==null?'No clock':new Date(t*1000).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -256,9 +315,16 @@ function live(){playing=0;$('back').hidden=true;set('vt','Camera feed');mark();
   if(!S||!S.camera_ready||document.hidden){stop(S&&!S.camera_ready?'Camera offline':'Connecting to camera');return}
   show('/stream?token='+token)}
 function stop(text){const i=$('img');i.removeAttribute('src');i.hidden=$('osd').hidden=true;set('none',text);$('none').hidden=false}
-function play(n){playing=n;$('back').hidden=false;set('vt','Clip '+n);mark();set('none','Loading clip '+n);show('/recording?seq='+n+'&token='+token)}
-$('img').onload=()=>{$('img').hidden=$('osd').hidden=false;$('none').hidden=true};
-$('img').onerror=()=>{if(playing){stop('Clip finished');return}stop('Reconnecting');clearTimeout(timer);timer=setTimeout(live,3000)};
+function play(n){playing=n;started=false;tries=0;$('back').hidden=false;set('vt','Clip '+n);mark();set('none','Loading clip '+n);show('/recording?seq='+n+'&token='+token)}
+/* The board serves two browser streams. The one this page just left needs a moment
+   to free its place, so a clip that was refused before its first picture is retried. */
+let started=false,tries=0;
+$('img').onload=()=>{started=true;$('img').hidden=$('osd').hidden=false;$('none').hidden=true};
+$('img').onerror=()=>{if(playing){
+  if(started)stop('Clip finished');
+  else if(tries++<5){const n=playing;clearTimeout(timer);timer=setTimeout(()=>{if(playing==n)show('/recording?seq='+n+'&token='+token)},1000)}
+  else stop('Clip not available: two other views may be open');
+  return}stop('Reconnecting');clearTimeout(timer);timer=setTimeout(live,3000)};
 $('back').onclick=live;
 $('snap').onclick=async()=>{try{const b=await(await api('/snapshot.jpg')).blob(),a=el('a');a.href=URL.createObjectURL(b);a.download='eagleeye-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000)}catch(e){say('No snapshot: '+e.message,1)}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!playing)stop('Paused')}else{poll();if(!playing)live()}});
@@ -268,9 +334,45 @@ const eye=(open,rec)=>{$('eye').classList.toggle('shut',!open);$('eye').classLis
 let looked=0;
 const look=(x,y)=>{$('iris').style.transform='translate('+x+'px,'+y+'px)'};
 addEventListener('pointermove',e=>{looked=Date.now();const r=$('eye').getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.hypot(x,y)||1,k=Math.min(1,d/200);look(x/d*k*13,y/d*k*5)});
-setInterval(()=>{if(Date.now()-looked>5000&&!matchMedia('(prefers-reduced-motion:reduce)').matches)look(Math.random()*22-11,Math.random()*6-3)},2600);
+setInterval(()=>{if(Date.now()-looked>5000&&!calm.matches)look(Math.random()*22-11,Math.random()*6-3)},2600);
 const tick=()=>{const d=new Date,p=n=>String(n).padStart(2,'0');set('ost2',playing?'':d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'  '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()))};
 tick();setInterval(tick,1000);
+
+/* the name: letters scramble, then lock in one after another */
+const logo=[...$('logo').children],calm=matchMedia('(prefers-reduced-motion:reduce)');let decoding=0;
+function decode(){if(decoding||calm.matches||document.hidden)return;let n=0;const pool='<>/#%$*+=01X7K';
+  decoding=setInterval(()=>{n++;logo.forEach((e,i)=>{const at=5+i*3;
+    if(n<at){e.className='sc';e.textContent=pool[Math.random()*pool.length|0]}else if(n==at){e.className='lk';e.textContent='EAGLEEYE'[i]}});
+    if(n>5+logo.length*3+10){clearInterval(decoding);decoding=0;logo.forEach(e=>e.className='')}},45)}
+decode();setInterval(decode,15000);$('logo').onpointerenter=decode;
+
+/* graphs: the last two minutes, from the replies this page already asks for */
+const WIN=120,GR={gf:{u:' fps',d:1},gl:{u:' ms',d:0},gs:{u:' KB',d:1,cols:1}};let H=[];
+const nice=v=>{const p=10**Math.floor(Math.log10(v||1));return[1,2,3,4,5,6,8,10].find(x=>x*p>=v)*p};
+function remember(p){H.push(p);H=H.filter(q=>p.t-q.t<=WIN*1000);for(const id in GR)graph(id)}
+function graph(id){const g=GR[id],e=$(id),end=H.at(-1).t,q=H.filter(p=>p[id]!=null).map(p=>({x:WIN-(end-p.t)/1000,v:p[id]})),last=H.at(-1)[id],f=v=>v.toFixed(g.d)+g.u;
+  g.q=q;g.f=f;set(id+'v',last==null?null:f(last));e.classList.toggle('cols',!!g.cols);
+  const top=nice(Math.max(1,...q.map(p=>p.v))*1.05),y=v=>+(100-v/top*100).toFixed(1),X=x=>+x.toFixed(1);e.querySelector('.yt').textContent=top+g.u;
+  let line='',fill='';
+  if(g.cols){const b={};for(const p of q)(b[Math.floor((end-(WIN-p.x)*1000)/5000)]??=[]).push(p.v); // one column is the mean of 5 s
+    for(const k in b){const x=WIN-(end/1000-k*5);fill+='M'+X(Math.max(0,x))+' 100V'+y(b[k].reduce((a,v)=>a+v)/b[k].length)+'H'+X(Math.min(WIN,x+4))+'V100Z'}}
+  else q.forEach((p,i)=>{const a=q[i-1],b=q[i+1],start=!a||p.x-a.x>6,stop=!b||b.x-p.x>6; // a pause leaves a gap
+    line+=(start?'M':'L')+X(p.x)+' '+y(p.v)+(start&&stop?'h.1':'');fill+=(start?'M'+X(p.x)+' 100L':'L')+X(p.x)+' '+y(p.v)+(stop?'V100Z':'')});
+  e.querySelector('.li').setAttribute('d',line);e.querySelector('.fi').setAttribute('d',fill);
+  const v=q.map(p=>p.v);e.setAttribute('aria-label',v.length?'Last two minutes: now '+(last==null?'no value':f(last))+', lowest '+f(Math.min(...v))+', highest '+f(Math.max(...v)):'No values yet');
+  if(g.at!=null)point(id,g.at)}
+function point(id,x){const g=GR[id],e=$(id),c=e.querySelector('.cr'),t=e.querySelector('.tip'),p=x==null||!g.q||!g.q.length?null:g.q.reduce((a,b)=>Math.abs(b.x-x)<Math.abs(a.x-x)?b:a);
+  g.at=p?x:null;c.hidden=t.hidden=!p;if(!p)return;const k=p.x/WIN*100;
+  c.style.left=k+'%';t.style.left=k+'%';t.style.transform='translateX(-'+k+'%)';t.textContent=g.f(p.v)+', '+Math.round(WIN-p.x)+' s ago'}
+for(const id in GR){const e=$(id);e.onpointermove=e.onpointerdown=v=>{const r=e.getBoundingClientRect();point(id,(v.clientX-r.left)/r.width*WIN)};
+  e.onpointerleave=e.onblur=()=>point(id,null);e.onfocus=()=>{if(GR[id].at==null)point(id,WIN)};
+  e.onkeydown=v=>{const d={ArrowLeft:-2,ArrowRight:2}[v.key];if(d){v.preventDefault();point(id,Math.max(0,Math.min(WIN,(GR[id].at??WIN)+d)))}}}
+
+/* tabs */
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function openTab(t){for(const b of tabs){const on=b==t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$(b.getAttribute('aria-controls')).hidden=!on}}
+tabs.forEach((t,i)=>{t.onclick=()=>openTab(t);t.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){const n=tabs[(i+d+tabs.length)%tabs.length];openTab(n);n.focus()}}});
+openTab(tabs[0]);
 
 /* status */
 function render(s){
@@ -281,24 +383,25 @@ function render(s){
   eye(cam,s.sd_recording);
   set('osm',playing?'PLAYBACK #'+playing:'LIVE');set('osr',s.sd_recording?'REC':'NOT RECORDING');$('osl').className='lamp'+(s.sd_recording?' rec':'');
   set('osf',(s.width?s.width+'×'+s.height:'')+(mine?' · '+(mine.fps_x10/10).toFixed(0)+' FPS':''));
-  const n=s.clients.filter(c=>c.kind=='lan').length;$('lans').className=s.lan_stream?'on':'mu';set('lans',s.lan_stream?n+' / '+s.lan_max+' CLIENTS':'OFF');
-  set('up',span(s.uptime_s));set('ver',s.version);
-  set('fps',mine?(mine.fps_x10/10).toFixed(1)+' fps':null);set('lat',mine&&!playing?mine.latency_ms+' ms':null);
-  set('res',s.width?s.width+'×'+s.height:null);set('size',bytes(s.last_frame_bytes));
+  const n=s.clients.filter(c=>c.kind=='lan').length;$('lans').className=s.lan_stream?'on':'mu';set('lans',s.lan_stream?n+' of '+s.lan_max:'OFF');
+  set('up',span(s.uptime_s));set('ch',s.wifi_channel);set('ip',s.wifi_ip);set('fw',s.version);set('slot',s.partition);set('card',s.sd_mounted?(s.sd_model||'')+' '+bytes(s.sd_total):'None');
   set('errs',s.error_count);$('errs').className=s.error_count?'off':'';
-  for(const c of[0,1]){const v=s['cpu_core'+c+'_percent'];set('c'+c,v==null?null:v+' %');bar('c'+c+'b',v)}
-  set('hp',bytes(s.internal_free));bar('hpb',s.internal_free/s.internal_total*100);
-  set('lg',bytes(s.largest_internal));set('mn',bytes(s.internal_min));
-  set('ps',bytes(s.psram_free));bar('psb',s.psram_free/s.psram_total*100);
-  set('rssi',s.rssi_dbm==null?null:s.rssi_dbm+' dBm');bar('rssib',s.rssi_dbm==null?0:(s.rssi_dbm+90)/.6);
-  set('ch',s.wifi_channel);set('ip',s.wifi_ip);set('temp',s.temp_c+' °C');set('fw',s.version);set('slot',s.partition);
-  set('rst',s.sd_model||'');
-  const now=s.sd_current;set('cur',now?'#'+now+' · '+s.sd_current_s+' s':null);
-  set('cnt',s.sd_mounted?s.sd_clips.toLocaleString():null);
-  set('old',s.sd_clips?when(s.sd_oldest_time):null);set('new',s.sd_clips?when(s.sd_latest_time):null);
-  const used=s.sd_total-s.sd_free;bar('sdb',s.sd_mounted&&s.sd_total?used/s.sd_total*100:0);
-  set('sdu',s.sd_mounted?bytes(used)+' used · '+bytes(s.sd_free)+' free':'No card mounted');
-  set('sdm',s.sd_recording?bytes(s.sd_write_bps)+'/s':'');
+  for(const c of[0,1]){const v=s['cpu_core'+c+'_percent'];set('c'+c,v==null?null:v+'%');arc('c'+c+'g',v,v>=90?1:0)}
+  set('temp',s.temp_c+'°C');arc('tempg',s.temp_c,s.temp_c>=90?2:s.temp_c>=75?1:0);
+  const r=s.rssi_dbm,on=r==null?0:[-88,-78,-70,-62,-54].filter(x=>r>=x).length;
+  set('rssi',r==null?null:r+' dBm');set('sigw',r==null?'No Wi-Fi':['Signal lost','Signal poor','Signal weak','Signal fair','Signal good','Signal strong'][on]);
+  [...$('sig').children].forEach((e,i)=>{e.className=i<on?'f':''});
+  const used=(free,all)=>(all-free)/all*100;
+  set('hp',bytes(s.internal_free)+' free, largest '+bytes(s.largest_internal)+', low '+bytes(s.internal_min));
+  meter('hpm',used(s.internal_free,s.internal_total),used(s.internal_min,s.internal_total),s.internal_free<20480?2:s.internal_free<40960?1:0);
+  set('ps',bytes(s.psram_free)+' free, low '+bytes(s.psram_min));
+  meter('psm',used(s.psram_free,s.psram_total),used(s.psram_min,s.psram_total));
+  remember({t:Date.now(),gf:mine?mine.fps_x10/10:null,gl:mine&&!playing?mine.latency_ms:null,gs:cam?s.last_frame_bytes/1024:null});
+  const now=s.sd_current;set('cur',now?'#'+now+', '+s.sd_current_s+' of 60 s':'Not recording');meter('cum',now?s.sd_current_s/60*100:0);
+  set('cnt',s.sd_mounted?s.sd_clips.toLocaleString():null);set('old',s.sd_clips?when(s.sd_oldest_time):null);
+  const full=s.sd_mounted&&s.sd_total?used(s.sd_free,s.sd_total):0;arc('sdg',full);
+  set('sdp',!s.sd_mounted?null:full>0&&full<1?'<1%':Math.floor(full)+'%');
+  set('sdu',s.sd_mounted?bytes(s.sd_free):'No card');set('sdm',s.sd_recording?bytes(s.sd_write_bps)+'/s':null);
   const w=$('who');w.replaceChildren(...(s.clients.length?s.clients:[null]).map(c=>{const l=el('li');
     if(!c)l.append(el('span','mu','No stream clients'));
     else l.append(el('span','',c.ip+' · '+{lan:'NVR',console:'browser',playback:'clip'}[c.kind]),el('span','mu',(c.fps_x10/10).toFixed(1)+' fps · '+span(c.s)));return l}));
@@ -325,7 +428,7 @@ async function loadClips(older){
     $('more').hidden=!r.more;mark()
   }catch(e){say('Could not list clips: '+e.message,1)}}
 $('reload').onclick=()=>loadClips();$('more').onclick=()=>loadClips(1);
-$('format').onclick=async()=>{if(!await ask('Format the SD card? This erases every recording and every other file on it. It cannot be undone.','ERASE CARD'))return;
+$('format').onclick=async()=>{if(!await ask('Format the SD card? This erases every recording and every other file on it. It cannot be undone.','Erase card'))return;
   $('format').disabled=true;say('Formatting…');
   try{await api('/format',{ok:1},120000);say('SD card formatted');lastClip=-1}catch(e){say('Format failed: '+e.message,1)}$('format').disabled=false};
 
@@ -340,7 +443,7 @@ function applyConfig(c){C=c;
   $('lan').checked=c.lan;set('port',c.lan_port);
   const host=(S&&S.wifi_ip||location.hostname)+':'+c.lan_port,url=(p,path)=>'http://'+c.stream_user+':'+p+'@'+host+path,
     rows=[['Stream',p=>url(p,'/stream')],['Snapshot',p=>url(p,'/snapshot.jpg')],['go2rtc source for Frigate',p=>'ffmpeg:'+url(p,'/stream')+'#input=eagleeye#video=h264']];
-  $('urls').replaceChildren(...rows.map(([name,f])=>{const d=el('div','url'),b=el('button','','COPY');b.setAttribute('aria-label','Copy '+name);b.onclick=()=>copy(f(c.stream_password));
+  $('urls').replaceChildren(...rows.map(([name,f])=>{const d=el('div','url'),b=el('button','','Copy');b.setAttribute('aria-label','Copy '+name);b.onclick=()=>copy(f(c.stream_password));
     d.append(el('span','lb',name),el('code','',f('••••••')),b);return d}));
   $('urls').style.opacity=c.lan?1:.45}
 const flip=q=>C.quality_min+C.quality_max-q; // the camera counts down: 8 is its best
@@ -350,24 +453,24 @@ async function loadConfig(){try{applyConfig(await(await api('/settings')).json()
 async function change(form,done){try{applyConfig(await(await api('/settings',form,15000)).json());say(done);setTimeout(poll,500)}catch(e){say('Not saved: '+e.message,1);loadConfig()}}
 $('save').onclick=()=>change({resolution:$('sr').value,quality:flip($('sq').value),fps:$('sf').value,led:$('sl').value,led_level:$('sb').value},'Settings applied');
 $('lan').onchange=async()=>{const on=$('lan').checked;
-  if(on&&!await ask('Open the LAN stream? Pictures and the stream password then cross your network unencrypted. The console itself stays on HTTPS.','OPEN PORT')){$('lan').checked=false;return}
+  if(on&&!await ask('Open the LAN stream? Pictures and the stream password then cross your network unencrypted. The console itself stays on HTTPS.','Open port')){$('lan').checked=false;return}
   change({lan:on?1:0},on?'LAN stream open':'LAN stream closed')};
-$('newpw').onclick=async()=>{if(await ask('Create a new stream password? Your NVR stops receiving pictures until you give it the new address.','NEW PASSWORD'))change({new_password:1},'New stream password set')};
+$('newpw').onclick=async()=>{if(await ask('Create a new stream password? Your NVR stops receiving pictures until you give it the new address.','New password'))change({new_password:1},'New stream password set')};
 $('wifi').onsubmit=async e=>{e.preventDefault();const ssid=$('ssid').value,password=$('pass').value;
   if(!ssid||password.length<8){say('Enter the network name and a password of at least 8 characters',1);return}
-  if(!await ask('Save these Wi-Fi details and restart? The console login becomes the new Wi-Fi password, and the certificate is replaced.','SAVE AND RESTART'))return;
+  if(!await ask('Save these Wi-Fi details and restart? The console login becomes the new Wi-Fi password, and the certificate is replaced.','Save and restart'))return;
   try{await api('/credentials',{ssid,password});$('pass').value='';say('Saved. The camera is restarting.')}catch(x){say('Not saved: '+x.message,1)}};
 
 /* firmware */
-const STATES={0:'NEW',1:'ON TRIAL',2:'CONFIRMED',3:'INVALID',4:'ABORTED'};
+const STATES={0:'New',1:'On trial',2:'Confirmed',3:'Invalid',4:'Aborted'};
 async function loadOta(){try{const o=await(await api('/ota-status')).json();
-  set('ost',STATES[o.ota_state]||'FLASHED BY USB');
+  set('ost',STATES[o.ota_state]||'Flashed by USB');
   set('oinf','Running '+o.running_partition+' ('+o.running_version+'). '+(o.next_version?'Other slot '+o.next_partition+': '+o.next_version+(o.fallback_ready?', can roll back.':', not a rollback target.'):'Other slot is empty: no rollback.'));return o}catch(e){}}
 $('send').onclick=async()=>{const f=$('file').files[0];if(!f){say('Choose a firmware .bin first',1);return}
-  if(!await ask('Install '+f.name+' ('+bytes(f.size)+') and restart? If the new firmware does not start properly, the camera returns to this one.','INSTALL'))return;
+  if(!await ask('Install '+f.name+' ('+bytes(f.size)+') and restart? If the new firmware does not start properly, the camera returns to this one.','Install'))return;
   const before=S&&S.partition,x=new XMLHttpRequest;$('send').disabled=true;if(!playing)stop('Updating firmware');
-  x.upload.onprogress=e=>bar('op',e.loaded/e.total*100);
-  const end=(t,bad)=>{say(t,bad);$('send').disabled=false;bar('op',0);if(!playing)live()};
+  x.upload.onprogress=e=>meter('opm',e.loaded/e.total*100);
+  const end=(t,bad)=>{say(t,bad);$('send').disabled=false;meter('opm',0);if(!playing)live()};
   x.onload=async()=>{if(x.status!=200){end('Update refused: '+x.responseText,1);return}
     say('Accepted. Restarting…');
     for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,2000));try{const s=await(await api('/stats',null,4000)).json();
