@@ -31,11 +31,11 @@ camera frames without coupling inference to networking.
   There is no model and no inference: the camera detects nothing by itself.
   Frigate can, on another computer.
 
-![The dashboard, connected to a real board without an SD card](docs/images/dashboard-1920x1080.png)
+![The dashboard, an earlier version, on a real board without an SD card](docs/images/dashboard-1920x1080.png)
 
-Tested on a real board on 31 December 2026, except for the SD card. The board
-had no working card then, so recording, the clip browser, playback and
-formatting were **not** retested after the changes to the recorder. See
+Tested on a real board on 31 December 2026, including recording to an 8 GB SD
+card and playing clips back. Not tested: **Format SD**, and deleting old clips
+on a card that is really full (the rule for it has host tests). See
 [docs/testing.md](docs/testing.md) for what was tested and how, and
 [docs/baseline.md](docs/baseline.md) for the state before.
 
@@ -220,16 +220,16 @@ available as the status indicator.
 | Function | GPIO pins |
 | --- | --- |
 | Camera data/control | 0, 5, 18, 19, 21, 22, 23, 25, 26, 27, 32, 34, 35, 36, 39 |
-| SDMMC 1-bit | 2 (D0), 14 (CLK), 15 (CMD) |
+| SDMMC 1-bit | 2 (D0), 14 (CLK), 15 (CMD), 13 (DAT3, held high so the card stays in SD mode) |
 | Onboard white flash/status LED | 4 |
-| Spare header pins | 13 (usable digital I/O); 12 (strapping pin; use only with boot-level care) |
+| Spare header pins | 12 (strapping pin; use only with boot-level care) |
 | UART0 | 1 (TX), 3 (RX); available only when serial logging/flashing is not needed |
 
 GPIO34-39 are input-only. GPIO0, 2, 12, and 15 are ESP32 strapping pins and
 external circuits must not force the wrong level during reset. GPIO16 is
-reserved for PSRAM and is not a spare. In practical terms, expect one clean
-general-purpose header pin (GPIO13), one boot-sensitive option (GPIO12), and
-the UART pair only if serial access can be given up.
+reserved for PSRAM and is not a spare. In practical terms, expect one
+boot-sensitive header pin (GPIO12), and the UART pair only if serial access can
+be given up. GPIO13 is wired to the SD card and is free only without one.
 
 TensorFlow Lite Micro provides an on-device inference runtime and includes
 ESP-NN optimized kernels; it is a framework, not a ready-made recognition

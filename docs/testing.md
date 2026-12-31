@@ -13,11 +13,11 @@ Results on 31 December 2026:
 | Set | Passed | Skipped | Known bug |
 | --- | ---: | ---: | ---: |
 | Host | 73 | 0 | 0 |
-| Board | 5 | 1 (no SD card) | 0 |
-| HIL | 44 | 1 (no SD card) | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
+| Board | 6 | 0 | 0 |
+| HIL | 45 | 0 | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
 
-**Recording has not been tested on the board**, because its SD card slot did not
-answer. The rules it follows are covered by the host tests.
+Not tested on the board: **Format SD**, and deleting old clips on a card that is
+really full. The host tests cover the rule that picks the clips.
 
 ## Host tests
 

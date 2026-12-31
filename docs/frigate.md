@@ -146,8 +146,12 @@ On the board, Wi-Fi signal about -50 dBm. RAM is internal RAM in bytes.
 | 640x480, Frigate | 10 | 109,343 | 47,104 | 77,092 |
 | 640x480, Frigate + 1 browser, 45 s | 9.9 / 9.2 | 98,979 | 47,104 | 66,292 |
 
-PSRAM never fell below 3.6 MB free. The board had no SD card, so these figures do
-not include the recorder.
+PSRAM never fell below 3.6 MB free. These figures were taken without an SD card.
+
+With the recorder running as well, at 320x240 and the lowest JPEG quality:
+Frigate and two browsers got 9.8 to 10 pictures per second each, and the recorder
+kept its 10. Free RAM was 75,727 bytes, never below 62,292. PSRAM never fell
+below 3.4 MB.
 
 After the camera restarts or the port is closed and opened again, Frigate
 reconnects by itself. That took about 35 seconds.
