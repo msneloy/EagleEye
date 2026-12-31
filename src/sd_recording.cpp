@@ -39,7 +39,6 @@ constexpr uint32_t RECORD_FPS = SD_RECORDING_FPS;
 constexpr size_t MAX_JPEG_SIZE = 320 * 240 * 2 + 4096;
 constexpr uint32_t CAMERA_WAIT_MS = 5000;
 constexpr int64_t EARLIEST_CLOCK = 1767225600; // 2026-01-01: earlier means the clock was not set
-constexpr uint64_t KEEP_FREE_BYTES = 80ULL * 1024ULL * 1024ULL;
 
 sdmmc_card_t *card = nullptr;
 sdmmc_host_t card_host = {};
@@ -61,6 +60,7 @@ std::atomic<uint32_t> current_sequence{0};
 std::atomic<uint32_t> current_frames{0};
 std::atomic<int64_t> current_started_us{0};
 std::atomic<bool> format_requested{false};
+std::atomic<uint64_t> keep_free_bytes{SD_KEEP_FREE_BYTES};
 SemaphoreHandle_t card_operation_mutex = nullptr;
 
 bool write_clip_header(FILE *file, const clip_header_t &header)
@@ -176,7 +176,7 @@ public:
 bool make_room()
 {
   SdCard storage;
-  return clip_make_room(storage, KEEP_FREE_BYTES) == make_room_t::ready;
+  return clip_make_room(storage, keep_free_bytes.load()) == make_room_t::ready;
 }
 
 void remove_incomplete_clips()
@@ -266,7 +266,7 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
         free_bytes.store(available);
         total_bytes.store(capacity);
       }
-      if (available < KEEP_FREE_BYTES && !make_room()) { okay = false; break; }
+      if (available < keep_free_bytes.load() && !make_room()) { okay = false; break; }
     }
   }
 
@@ -556,6 +556,8 @@ esp_err_t sd_recording_read_clip(uint32_t sequence, sd_frame_callback_t callback
   xSemaphoreGive(card_operation_mutex);
   return result;
 }
+
+void sd_recording_keep_free(uint64_t bytes) { keep_free_bytes.store(bytes); }
 
 bool sd_recording_has_clip(uint32_t sequence)
 {

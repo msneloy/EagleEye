@@ -13,7 +13,7 @@ Results on 31 December 2026:
 | Set | Passed | Skipped | Known bug |
 | --- | ---: | ---: | ---: |
 | Host | 77 | 0 | 0 |
-| Board | 6 | 0 | 0 |
+| Board | 7 | 0 | 0 |
 | HIL | 45 | 0 | 1 ([issue 2](https://github.com/msneloy/EagleEye/issues/2)) |
 
 Updates were tested by hand over Wi-Fi: with a cut-off upload, random data, one
@@ -21,9 +21,10 @@ flipped bit, a 12 second pause halfway, the dashboard's **Install** button, and
 a firmware changed so that it never joins the network.
 
 **Format SD** was tested by hand, from the dashboard: an 8 GB card took 6.5
-seconds and recording started again by itself. Not tested on the board: deleting
-old clips on a card that is really full. The host tests cover the rule that
-picks the clips.
+seconds and recording started again by itself.
+
+Not tested: a card that filled up by itself. The board test raises the limit of
+what must stay free instead, because filling 7 GB takes too long.
 
 ## Host tests
 
@@ -70,8 +71,9 @@ pio test -e esp32cam --no-reset
 ```
 
 `test/test_board` replaces the normal program with one that runs the tests and
-prints the results over USB. It uses the real modules. It adds one short clip to
-the SD card and deletes nothing.
+prints the results over USB. It uses the real modules. It adds two short clips to
+the SD card and deletes none of yours: for the test of a full card it makes empty
+clips that are older than your oldest one, and the recorder deletes those.
 
 This uploads over USB, so GPIO0 must be connected to GND first, as for any USB
 upload. Without touching the board, build it, send it as an update, and only
@@ -82,6 +84,11 @@ pio test -e esp32cam --without-uploading --without-testing     # build
 pio test -e esp32cam --without-building --without-uploading --no-reset &
 curl -k -u admin -T .pio/build/esp32cam/firmware.bin https://CAMERA/update
 ```
+
+Without a cable, leave out the second command. The test program joins your Wi-Fi
+and runs the console too, so the results are at `https://CAMERA/logs.txt`, in the
+lines with `board_test`. They stay for 30 seconds after the last test. The whole
+run takes about two minutes; if a test hangs, the board restarts after five.
 
 Installed this way, the test program never confirms that it works. When it is
 done, the ESP32 goes back to the firmware it ran before. That is the same

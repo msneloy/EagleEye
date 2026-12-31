@@ -6,6 +6,7 @@
 #include <cstdint>
 
 constexpr uint32_t SD_RECORDING_FPS = 10;
+constexpr uint64_t SD_KEEP_FREE_BYTES = 80ULL * 1024 * 1024;
 
 struct sd_recording_status_t
 {
@@ -34,6 +35,9 @@ struct sd_clip_t
 
 esp_err_t sd_recording_start();
 esp_err_t sd_recording_format();
+// The oldest clips are deleted when less than this is free. For the board test:
+// with a high limit a half-empty card counts as full.
+void sd_recording_keep_free(uint64_t bytes);
 using sd_frame_callback_t = esp_err_t (*)(void *context, const uint8_t *jpeg, size_t length);
 esp_err_t sd_recording_read_clip(uint32_t sequence, sd_frame_callback_t callback, void *context);
 bool sd_recording_has_clip(uint32_t sequence);

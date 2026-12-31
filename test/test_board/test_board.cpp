@@ -1,27 +1,60 @@
 // Tests that need the real chip: its crypto hardware, NVS, flash slots, SD card
 // and camera. Everything else is tested on a PC, in test/host.
 //
-// They add one short clip to the SD card and delete nothing. When this image
-// was installed as an update, it never confirms itself and rolls back at the
-// end, so the board returns to the firmware it ran before.
+// They add two short clips to the SD card and delete none of yours. When this
+// image was installed as an update, it never confirms itself and rolls back at
+// the end, so the board returns to the firmware it ran before.
+//
+// The results go to USB and, for a board without a cable, to the console's log
+// page (/logs.txt).
 
+#include "app_httpd.h"
 #include "clip_crypto.h"
+#include "clip_store.h"
 #include "device_settings.h"
 #include "frame_hub.h"
+#include "net_logging.h"
 #include "sd_recording.h"
+#include "wifi_service.h"
 
 #include "esp_heap_caps.h"
+#include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_random.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "esp_vfs_fat.h"
+#include "ff.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
 #include "unity.h"
 
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
+#include <unistd.h>
 
-void setUp() {}
-void tearDown() {}
+// From cred.h, which main.cpp includes.
+extern const char *home_ssid, *home_password, *fallback_ssid, *fallback_password;
+
+// Unity prints one character at a time. Copy each finished line to the log.
+extern "C" void unityOutputStart(unsigned long) {}
+extern "C" void unityOutputFlush(void) { fflush(stdout); }
+extern "C" void unityOutputComplete(void) {}
+extern "C" void unityOutputChar(unsigned int character)
+{
+  static char line[200];
+  static size_t length = 0;
+  putchar(static_cast<int>(character));
+  if (character == '\n')
+  {
+    line[length] = '\0';
+    if (length > 0) ESP_LOGI("board_test", "[%s]", line);
+    length = 0;
+  }
+  else if (length < sizeof(line) - 1 && character != '\r') line[length++] = static_cast<char>(character);
+}
 
 namespace
 {
@@ -136,14 +169,157 @@ void test_clip_written_to_sd_reads_back()
   vTaskDelay(pdMS_TO_TICKS(7000));
   TEST_ASSERT_EQUAL(sequence, sd_recording_get_status().latest_sequence);
 }
+
+// ---- A full card -----------------------------------------------------------
+//
+// Really filling the card takes very long. Instead this raises the limit of
+// what the recorder keeps free, so that the space there is counts as too little.
+// The clips it then deletes are empty ones, numbered below the oldest real clip.
+
+constexpr uint32_t MB = 1024 * 1024;
+constexpr uint32_t DECOYS = 5;
+constexpr uint32_t DECOY_BYTES = 8 * MB;
+uint32_t first_decoy = 0;
+
+void clip_file(uint32_t sequence, char (&path)[48])
+{
+  char name[16];
+  clip_format_name(sequence, true, name, sizeof(name));
+  snprintf(path, sizeof(path), "0:/recordings/%s", name);
 }
+
+bool make_decoy(uint32_t sequence)
+{
+  char path[48];
+  clip_file(sequence, path);
+  static FIL file; // holds a 4 KB buffer: too much for this task's stack
+  if (f_open(&file, path, FA_CREATE_NEW | FA_WRITE) != FR_OK) return false;
+  // Moving past the end reserves the space without writing to it.
+  const bool reserved = f_lseek(&file, DECOY_BYTES) == FR_OK && f_tell(&file) == DECOY_BYTES;
+  return f_close(&file) == FR_OK && reserved;
+}
+
+// Removes the decoys an interrupted run left, and returns the oldest real clip.
+uint32_t oldest_real_clip(const sd_recording_status_t &status)
+{
+  for (uint32_t sequence = status.oldest_sequence; sequence <= status.latest_sequence; ++sequence)
+  {
+    char path[48];
+    clip_file(sequence, path);
+    FILINFO info;
+    if (f_stat(path, &info) != FR_OK) continue;
+    if (info.fsize != DECOY_BYTES) return sequence;
+    f_unlink(path);
+  }
+  return 0;
+}
+
+uint64_t card_free()
+{
+  uint64_t capacity = 0, available = 0;
+  return esp_vfs_fat_info("/sdcard", &capacity, &available) == ESP_OK ? available : 0;
+}
+
+void remove_decoys()
+{
+  sd_recording_keep_free(SD_KEEP_FREE_BYTES);
+  if (first_decoy == 0) return;
+  for (uint32_t i = 0; i < DECOYS; ++i)
+  {
+    char path[48];
+    clip_file(first_decoy + i, path);
+    f_unlink(path);
+  }
+  first_decoy = 0;
+}
+
+bool wait_for_frames(uint32_t sequence, uint32_t frames, uint32_t &slowest_ms)
+{
+  uint32_t seen = 0;
+  int64_t changed_us = esp_timer_get_time();
+  const int64_t started_us = changed_us;
+  while (esp_timer_get_time() - started_us < 40000000)
+  {
+    const sd_recording_status_t now = sd_recording_get_status();
+    if (now.current_sequence != 0 && (sequence == 0 || now.current_sequence == sequence))
+    {
+      if (now.current_frames != seen)
+      {
+        if (seen != 0)
+          slowest_ms = std::max(slowest_ms, static_cast<uint32_t>((esp_timer_get_time() - changed_us) / 1000));
+        seen = now.current_frames;
+        changed_us = esp_timer_get_time();
+      }
+      if (seen >= frames) return true;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
+  return false;
+}
+
+void test_full_card_loses_only_its_oldest_clips()
+{
+  const sd_recording_status_t before = sd_recording_get_status();
+  if (!before.mounted) TEST_IGNORE_MESSAGE("no SD card in the slot");
+  TEST_ASSERT_EQUAL(ESP_OK, frame_hub_suspend()); // so that nothing is recorded yet
+  vTaskDelay(pdMS_TO_TICKS(7000));
+  const uint32_t oldest = oldest_real_clip(before);
+  if (oldest <= DECOYS) TEST_IGNORE_MESSAGE("no free numbers below the oldest clip");
+
+  first_decoy = oldest - DECOYS; // from here on tearDown() cleans up
+  for (uint32_t i = 0; i < DECOYS; ++i) TEST_ASSERT_TRUE(make_decoy(first_decoy + i));
+
+  // 12 MB short: the recorder has to delete two clips of 8 MB before it starts.
+  sd_recording_keep_free(card_free() + 12 * MB);
+  uint32_t slowest_ms = 0;
+  frame_hub_resume();
+  TEST_ASSERT_TRUE_MESSAGE(wait_for_frames(0, 20, slowest_ms), "nothing was recorded on a full card");
+  const uint32_t sequence = sd_recording_get_status().current_sequence;
+  TEST_ASSERT_FALSE(sd_recording_has_clip(first_decoy));
+  TEST_ASSERT_FALSE(sd_recording_has_clip(first_decoy + 1));
+  TEST_ASSERT_TRUE(sd_recording_has_clip(first_decoy + 2));
+
+  // Short again in the middle of a clip: one more has to go, and the clip goes on.
+  sd_recording_keep_free(card_free() + 2 * MB);
+  slowest_ms = 0;
+  TEST_ASSERT_TRUE_MESSAGE(wait_for_frames(sequence, sd_recording_get_status().current_frames + 40, slowest_ms),
+                           "the clip stopped when the card filled up");
+  ESP_LOGI("board_test", "Longest pause in the clip: %lu ms", static_cast<unsigned long>(slowest_ms));
+  TEST_ASSERT_FALSE(sd_recording_has_clip(first_decoy + 2));
+  TEST_ASSERT_TRUE(sd_recording_has_clip(first_decoy + 3));
+  TEST_ASSERT_TRUE(sd_recording_has_clip(oldest));
+
+  remove_decoys();
+  TEST_ASSERT_EQUAL(ESP_OK, frame_hub_suspend());
+  vTaskDelay(pdMS_TO_TICKS(7000)); // the recorder closes its clip
+  playback_t playback = {0, true};
+  TEST_ASSERT_EQUAL(ESP_OK, sd_recording_read_clip(sequence, check_frame, &playback));
+  TEST_ASSERT_GREATER_OR_EQUAL(60, playback.frames);
+  TEST_ASSERT_TRUE(playback.all_jpeg);
+  TEST_ASSERT_TRUE(sd_recording_has_clip(oldest));
+}
+}
+
+void setUp() {}
+void tearDown() { remove_decoys(); } // also after a failed test
 
 extern "C" void app_main()
 {
+  // If a test hangs, a restart still brings the old firmware back.
+  esp_timer_handle_t rescue = nullptr;
+  esp_timer_create_args_t rescue_config = {};
+  rescue_config.callback = [](void *) { esp_restart(); };
+  rescue_config.name = "rescue";
+  ESP_ERROR_CHECK(esp_timer_create(&rescue_config, &rescue));
+  ESP_ERROR_CHECK(esp_timer_start_once(rescue, 5 * 60 * 1000000LL));
+
   vTaskDelay(pdMS_TO_TICKS(3000)); // time for the PC to open the serial port
-  UNITY_BEGIN();
   ESP_ERROR_CHECK(nvs_flash_init());
   ESP_ERROR_CHECK(device_settings_load());
+  ESP_ERROR_CHECK(wifi_service_start(home_ssid, home_password, fallback_ssid, fallback_password, "eagleeye-cam"));
+  net_logging_init("127.0.0.1", 514); // keeps the log for /logs.txt; sends it nowhere
+  ESP_ERROR_CHECK(app_httpd_start(wifi_service_get_password()));
+  UNITY_BEGIN();
   ESP_ERROR_CHECK(clip_crypto_load_key() ? ESP_OK : ESP_FAIL);
   RUN_TEST(test_device_key_encrypts_and_decrypts);
   RUN_TEST(test_changed_picture_is_refused);
@@ -152,12 +328,13 @@ extern "C" void app_main()
   ESP_ERROR_CHECK(frame_hub_start());
   RUN_TEST(test_camera_delivers_a_jpeg);
   RUN_TEST(test_clip_written_to_sd_reads_back);
+  RUN_TEST(test_full_card_loses_only_its_oldest_clips);
   UNITY_END();
 
   if (on_trial)
   {
     frame_hub_suspend(); // writing flash with the camera on hangs the chip
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    vTaskDelay(pdMS_TO_TICKS(30000)); // time to read the results from the console
     esp_ota_mark_app_invalid_rollback_and_reboot();
   }
 }
