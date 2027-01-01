@@ -248,7 +248,38 @@ Alertmanager turns that into as few messages as possible:
   small web server on your computer that calls `notify-send`. It runs outside the
   containers because only your own session may put something on your screen.
 
-<!-- outage -->
+### A real outage
+
+On 1 January 2027 the camera was unplugged while everything was running:
+
+| Time | What happened |
+| --- | --- |
+| 18:50:15 | The first scrape without an answer: `up` is 0 |
+| 18:50:27 | `EagleEyeDown` is pending |
+| 18:50:52 | The broker gives up on the camera and publishes its Last Will, `offline` |
+| 18:51:26 | The alert is firing, and the notification appears on the desktop |
+| 19:05:30 | Power is back, and the camera answers again |
+| 19:05:41 | The alert is resolved |
+
+![EagleEyeDown is pending](images/monitoring-alert-pending.png)
+
+![EagleEyeDown is firing](images/monitoring-alert-firing.png)
+
+![The notification on the desktop](images/monitoring-notification.png)
+
+In Home Assistant every sensor became unavailable:
+
+![Home Assistant while the camera has no power](images/monitoring-home-assistant-offline.png)
+
+The camera did not start by itself when it got its power back: the chip stayed
+silent, also on its serial line, until it was reset over USB. That is why the last
+boot reason below is `watchdog`. The cause is not known yet.
+
+Afterwards, in Grafana. The dashed blue lines before the outage are restarts for
+tests. The write failures are real: the SD card had begun to fail at 18:42, and
+was taken out during the outage.
+
+![The outage in Grafana](images/monitoring-outage.png)
 
 ## MQTT and Home Assistant
 

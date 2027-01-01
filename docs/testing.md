@@ -19,10 +19,11 @@ Results on 1 January 2027, for the board tests on 31 December 2026:
 | Board | 7 | 0 | 0 |
 | HIL | 65 | 0 | 0 |
 
-The board tests have not passed since the monitoring work. In a run on 1 January the
-SD card no longer answered (read timeouts, which had begun in the normal firmware two
-minutes earlier): five tests passed, the clip test failed and the full-card test was
-skipped.
+The board tests have not all passed since the monitoring work. In a run on 1 January
+five passed, the clip test failed and the full-card test was skipped. The SD card was
+the cause: it had stopped answering in the normal firmware two minutes earlier, and a
+computer found damaged folder entries and very slow areas on it. These two tests have
+to be repeated with a good card.
 
 Updates were tested by hand over Wi-Fi: with a cut-off upload, random data, one
 flipped bit, a 12 second pause halfway, the dashboard's **Install** button, and
