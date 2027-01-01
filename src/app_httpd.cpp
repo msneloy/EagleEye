@@ -202,6 +202,7 @@ void write_storage(JsonWriter &json)
   const sd_recording_status_t sd = sd_recording_get_status();
   json.boolean("sd_mounted", sd.mounted)
       .boolean("sd_recording", sd.recording)
+      .boolean("sd_failing", sd.failing)
       .integer("sd_total", static_cast<int64_t>(sd.total_bytes))
       .integer("sd_free", static_cast<int64_t>(sd.free_bytes))
       .integer("sd_clips", sd.clips)
@@ -394,7 +395,9 @@ esp_err_t clips_handler(httpd_req_t *request)
       form_value(query, "before", text, sizeof(text)) && !parse_u32(text, 1, UINT32_MAX, before))
     return bad_request(request, "Invalid clip number");
   sd_clip_t clips[CLIP_PAGE];
-  const size_t count = sd_recording_list(before, clips, CLIP_PAGE);
+  size_t count = 0;
+  if (!sd_recording_list(before, clips, CLIP_PAGE, count))
+    return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "The SD card cannot be read");
   constexpr size_t CAPACITY = 64 + CLIP_PAGE * 64;
   heap_text reply = allocate_text(CAPACITY);
   if (reply == nullptr) return httpd_resp_send_500(request);

@@ -41,6 +41,7 @@ constexpr sensor_t SENSORS[] = {
     {"stream_clients_lan", "NVR viewers", nullptr, nullptr, MEASUREMENT, 0, false},
     {"stream_clients_playback", "Clip viewers", nullptr, nullptr, MEASUREMENT, 0, false},
     {"sd_mounted", "SD card", "connectivity", nullptr, nullptr, 0, true},
+    {"recording_failing", "Recording", "problem", nullptr, nullptr, 0, true},
     {"sd_size_bytes", "SD card size", "data_size", "GB", MEASUREMENT, 1000000000, false},
     {"sd_free_bytes", "SD card free", "data_size", "GB", MEASUREMENT, 1000000000, false},
     {"clips_recorded", "Clips recorded", nullptr, nullptr, INCREASING, 0, false},
@@ -101,6 +102,7 @@ void write_health_state(JsonWriter &json, const device_health_t &health, const u
       .integer("stream_clients_lan", health.clients_lan)
       .integer("stream_clients_playback", health.clients_playback)
       .boolean("sd_mounted", health.sd_mounted)
+      .boolean("recording_failing", health.recording_failing)
       .optional("sd_size_bytes", health.sd_mounted, static_cast<int64_t>(health.sd_total))
       .optional("sd_free_bytes", health.sd_mounted, static_cast<int64_t>(health.sd_free))
       .integer("clips_recorded", health.clips_recorded)

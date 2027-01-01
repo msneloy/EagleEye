@@ -104,6 +104,37 @@ tests:
               summary: "stuck: the SD card is full"
               description: 50MB free. Old clips are not being deleted to make room.
 
+  - name: EagleEyeNotRecording sees that no clips are saved, for a card that broke or was lost
+    interval: 1m
+    input_series:
+      - {series: 'eagleeye_clips_recorded_total{device="healthy"}', values: '0+1x40'}
+      - {series: 'eagleeye_sd_mounted{device="healthy"}', values: '1x40'}
+      - {series: 'eagleeye_clips_recorded_total{device="bad card"}', values: '0+1x10 10x29'} # the last clip at 10m
+      - {series: 'eagleeye_sd_mounted{device="bad card"}', values: '1x40'}
+      - {series: 'eagleeye_clips_recorded_total{device="card lost"}', values: '0+1x10 0x29'} # restarts without it
+      - {series: 'eagleeye_sd_mounted{device="card lost"}', values: '1x10 0x29'}
+      - {series: 'eagleeye_clips_recorded_total{device="never had a card"}', values: '0x40'}
+      - {series: 'eagleeye_sd_mounted{device="never had a card"}', values: '0x40'}
+      - {series: 'eagleeye_clips_recorded_total{device="restarted"}', values: '0+1x10 0+1x29'}
+      - {series: 'eagleeye_sd_mounted{device="restarted"}', values: '1x40'}
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="EagleEyeNotRecording", alertstate="pending"})
+        eval_time: 17m
+        exp_samples: [{labels: '{}', value: 2}]
+    alert_rule_test:
+      - {eval_time: 17m, alertname: EagleEyeNotRecording, exp_alerts: []}
+      - eval_time: 22m
+        alertname: EagleEyeNotRecording
+        exp_alerts:
+          - exp_labels: {severity: critical, device: bad card}
+            exp_annotations:
+              summary: bad card is not recording
+              description: No clip was saved for 10 minutes. Check the SD card and the camera's log.
+          - exp_labels: {severity: critical, device: card lost}
+            exp_annotations:
+              summary: card lost is not recording
+              description: No clip was saved for 10 minutes. Check the SD card and the camera's log.
+
   - name: EagleEyeWeakWifi needs a low average, not one bad reading
     interval: 1m
     input_series:

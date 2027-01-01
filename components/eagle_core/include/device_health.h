@@ -39,6 +39,7 @@ struct device_health_t
   uint32_t clients_playback = 0;
 
   bool sd_mounted = false;
+  bool recording_failing = false; // the last try to record did not work
   uint64_t sd_total = 0; // both only when mounted
   uint64_t sd_free = 0;
   uint32_t clips_recorded = 0;

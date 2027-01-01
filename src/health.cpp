@@ -146,6 +146,7 @@ device_health_t health_read()
 
   const sd_recording_status_t sd = sd_recording_get_status();
   health.sd_mounted = sd.mounted;
+  health.recording_failing = sd.failing;
   health.sd_total = sd.total_bytes;
   health.sd_free = sd.free_bytes;
   health.clips_recorded = sd.clips_recorded;

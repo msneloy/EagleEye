@@ -149,6 +149,7 @@ TEST(MqttState, WritesNumbersAsNumbers)
   EXPECT_EQ(body.at("cpu_core1_percent"), 34);
   EXPECT_EQ(body.at("sd_free_bytes"), 5000000000);
   EXPECT_EQ(body.at("sd_mounted"), true);
+  EXPECT_EQ(body.at("recording_failing"), false);
 }
 
 TEST(MqttState, WritesUnknownNumbersAsNull)

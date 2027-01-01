@@ -40,6 +40,20 @@ groups:
           summary: "{{ $labels.device }}: the SD card is full"
           description: "{{ $value | humanize }}B free. Old clips are not being deleted to make room."
 
+      - alert: EagleEyeNotRecording
+        # A clip is saved every minute, so none for 10 minutes means that recording
+        # has stopped, whatever the reason. The camera itself may look healthy.
+        # The second part leaves out a camera that had no card all day.
+        expr: >
+          increase(eagleeye_clips_recorded_total[5m]) == 0
+          and max_over_time(eagleeye_sd_mounted[1d]) == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.device }} is not recording"
+          description: "No clip was saved for 10 minutes. Check the SD card and the camera's log."
+
       - alert: EagleEyeWeakWifi
         # The average, so that one bad reading does not restart the 10 minutes.
         expr: avg_over_time(eagleeye_wifi_rssi_dbm[5m]) < -80

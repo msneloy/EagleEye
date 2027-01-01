@@ -212,6 +212,7 @@ reserve it in the router.
 | `EagleEyeDown` | The camera does not answer | 1 min |
 | `EagleEyeLowHeap` | Less than 25 KB of internal RAM free, or no piece above 12 KB | 5 min |
 | `EagleEyeSdAlmostFull` | Less than 60 MB free on the card | 5 min |
+| `EagleEyeNotRecording` | No clip saved for 5 minutes, unless there was no card all day | 5 min |
 | `EagleEyeWeakWifi` | Below -80 dBm, averaged over 5 minutes | 10 min |
 | `EagleEyeCaptureErrors` | More than 0.02 a second, about one a minute | 5 min |
 | `EagleEyeRebooted` | Uptime started again within 10 minutes; names the reason | at once |

@@ -401,7 +401,7 @@ function render(s){
   const cam=s.camera_ready,mine=s.clients.find(c=>c.kind==(playing?'playback':'console'));
   $('link').className='on';set('link','ONLINE');
   $('cam').className=cam?'on':'off';set('cam',cam?'READY':'OFFLINE');
-  $('recs').className=s.sd_recording?'on':s.sd_mounted?'wn':'off';set('recs',s.sd_recording?'RECORDING':s.sd_mounted?'IDLE':'NO CARD');
+  $('recs').className=s.sd_failing?'off':s.sd_recording?'on':s.sd_mounted?'wn':'off';set('recs',s.sd_failing?'CARD ERROR':s.sd_recording?'RECORDING':s.sd_mounted?'IDLE':'NO CARD');
   eye(cam,s.sd_recording);
   set('osm',playing?'PLAYBACK #'+playing:'LIVE');set('osr',s.sd_recording?'REC':'NOT RECORDING');$('osl').className='lamp'+(s.sd_recording?' rec':'');
   set('osf',(s.width?s.width+'×'+s.height:'')+(mine?' · '+(mine.fps_x10/10).toFixed(0)+' FPS':''));
@@ -419,7 +419,7 @@ function render(s){
   set('ps',bytes(s.psram_free)+' free, low '+bytes(s.psram_min));
   meter('psm',used(s.psram_free,s.psram_total),used(s.psram_min,s.psram_total));
   remember({t:Date.now(),gf:mine?mine.fps_x10/10:null,gl:mine&&!playing?mine.latency_ms:null,gs:cam?s.last_frame_bytes/1024:null});
-  const now=s.sd_current;set('cur',now?'#'+now+', '+s.sd_current_s+' of 60 s':'Not recording');meter('cum',now?s.sd_current_s/60*100:0);
+  const now=s.sd_current;set('cur',now?'#'+now+', '+s.sd_current_s+' of 60 s':s.sd_failing?'Recording fails: check the SD card':'Not recording');meter('cum',now?s.sd_current_s/60*100:0);
   set('cnt',s.sd_mounted?s.sd_clips.toLocaleString():null);set('old',s.sd_clips?when(s.sd_oldest_time):null);
   const full=s.sd_mounted&&s.sd_total?used(s.sd_free,s.sd_total):0;arc('sdg',full);
   set('sdp',!s.sd_mounted?null:full>0&&full<1?'<1%':Math.floor(full)+'%');

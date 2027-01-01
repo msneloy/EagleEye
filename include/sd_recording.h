@@ -12,6 +12,7 @@ struct sd_recording_status_t
 {
   bool mounted;
   bool recording;
+  bool failing; // the last try to record did not work
   char model[9];
   uint64_t total_bytes;
   uint64_t free_bytes;
@@ -50,6 +51,7 @@ using sd_frame_filter_t = bool (*)(void *context, uint32_t time_ms);
 esp_err_t sd_recording_read_clip(uint32_t sequence, sd_frame_callback_t callback, void *context,
                                  sd_frame_filter_t wanted = nullptr);
 bool sd_recording_has_clip(uint32_t sequence);
-// Fills clips with those numbered below before, newest first. Returns how many.
-size_t sd_recording_list(uint32_t before, sd_clip_t *clips, size_t capacity);
+// Fills clips with those numbered below before, newest first. Returns false if
+// the card could not be read.
+bool sd_recording_list(uint32_t before, sd_clip_t *clips, size_t capacity, size_t &count);
 sd_recording_status_t sd_recording_get_status();
