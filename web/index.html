@@ -449,7 +449,7 @@ async function loadClips(older){
     for(const c of r.clips){const l=el('li'),b=el('button');b.dataset.n=c.seq;b.onclick=()=>play(c.seq);
       b.append(el('span','','#'+c.seq),el('span','',when(c.time)),el('span','mu',bytes(c.bytes)));l.append(b);list.append(l);clipBefore=c.seq}
     $('more').hidden=!r.more;mark()
-  }catch(e){say('Could not list clips: '+e.message,1)}}
+  }catch(e){say('Could not list clips: '+e.message,1);const n=$('clips').querySelector('.note');if(n)n.textContent='Could not list the clips'}}
 $('reload').onclick=()=>loadClips();$('more').onclick=()=>loadClips(1);
 $('format').onclick=async()=>{if(!await ask('Format the SD card? This erases every recording and every other file on it. It cannot be undone.','Erase card'))return;
   $('format').disabled=true;say('Formatting…');

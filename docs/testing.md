@@ -11,7 +11,7 @@ There are three sets of tests. Each one covers what the one before it cannot.
 GitHub also checks the files in `monitoring/` on every push, among them a test for
 each alert rule: see [monitoring.md](monitoring.md#testing).
 
-Results on 1 January 2027, for the board tests on 31 December 2026:
+Results on 1 January 2027:
 
 | Set | Passed | Skipped | Known bug |
 | --- | ---: | ---: | ---: |
@@ -19,11 +19,13 @@ Results on 1 January 2027, for the board tests on 31 December 2026:
 | Board | 7 | 0 | 0 |
 | HIL | 65 | 0 | 0 |
 
-The board tests have not all passed since the monitoring work. In a run on 1 January
-five passed, the clip test failed and the full-card test was skipped. The SD card was
-the cause: it had stopped answering in the normal firmware two minutes earlier, and a
-computer found damaged folder entries and very slow areas on it. These two tests have
-to be repeated with a good card.
+All sets ran on 1 January 2027. The SD card had failed earlier that day and worked
+again after its power was cut. It has worn areas, so its tests show that the firmware
+works, not that the card will last.
+
+A card that stops answering was tested with a temporary firmware that cuts the line to
+the card while recording. Within six seconds the console showed the error, and it kept
+the number of clips instead of showing 0.
 
 Updates were tested by hand over Wi-Fi: with a cut-off upload, random data, one
 flipped bit, a 12 second pause halfway, the dashboard's **Install** button, and
