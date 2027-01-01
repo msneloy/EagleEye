@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: EagleEye
+    type: file
+    options:
+      path: /var/lib/eagleeye

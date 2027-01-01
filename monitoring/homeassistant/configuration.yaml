@@ -1,0 +1,8 @@
+# Only what this test setup needs. The MQTT connection itself is set up in the
+# user interface: Settings, Devices & services, Add integration, MQTT, with the
+# broker 127.0.0.1 and the user and password from secrets/.
+http:
+  server_host: 127.0.0.1
+history:
+frontend:
+config:

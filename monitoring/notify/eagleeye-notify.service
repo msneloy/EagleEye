@@ -1,0 +1,13 @@
+# Starts the notifier when you log in. Correct the path first, then:
+#   cp notify/eagleeye-notify.service ~/.config/systemd/user/
+#   systemctl --user enable --now eagleeye-notify
+[Unit]
+Description=EagleEye alerts as desktop notifications
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/Documents/GitHub/EagleEye/monitoring/notify/notify.py
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

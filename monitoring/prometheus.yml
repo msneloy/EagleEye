@@ -1,0 +1,31 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: eagleeye
+    scheme: https
+    metrics_path: /metrics
+    # A new TLS connection costs the camera 1 to 2 seconds of work, so allow for
+    # it. Prometheus keeps the connection open between scrapes.
+    scrape_timeout: 10s
+    basic_auth:
+      username: admin
+      password_file: secrets/eagleeye_password
+    tls_config:
+      # The camera signs its own certificate, so the certificate itself is the
+      # authority to trust. For several cameras, put all of theirs in this file,
+      # one after the other.
+      ca_file: secrets/eagleeye.pem
+    # Which cameras, and what to call them. Prometheus rereads the file when it
+    # changes.
+    file_sd_configs:
+      - files: [targets/eagleeye.yml]
