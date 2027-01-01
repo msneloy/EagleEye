@@ -405,6 +405,19 @@ upload. View startup logs with:
 pio device monitor -e esp32cam
 ```
 
+### The camera stays dead after it gets power
+
+On a programmer board whose USB chip drives GPIO0, the ESP32-CAM can start in
+download mode instead of running the firmware: no Wi-Fi, and nothing on the serial
+line. The chip reads GPIO0 once, at power-up, and the USB chip can still be holding
+it low then. This was measured on a board with a CH340: after such a start the
+chip's strapping register showed GPIO0 low, and GPIO0 followed the CH340's DTR line.
+The firmware cannot prevent it, because it has not started yet.
+
+Press the reset button on the ESP32-CAM to start it. For permanent use, take the
+camera off the programmer and power it through its 5V and GND pins, so that nothing
+is connected to GPIO0. That setup has not been tested here.
+
 Linux normally supplies USB serial drivers in the kernel. If the adapter does
 not appear, identify its USB-UART chip (commonly CH340 or CP210x) and install
 the matching driver for the host OS. This host detects a CH340 adapter at

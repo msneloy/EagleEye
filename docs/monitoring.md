@@ -272,9 +272,10 @@ In Home Assistant every sensor became unavailable:
 
 ![Home Assistant while the camera has no power](images/monitoring-home-assistant-offline.png)
 
-The camera did not start by itself when it got its power back: the chip stayed
-silent, also on its serial line, until it was reset over USB. That is why the last
-boot reason below is `watchdog`. The cause is not known yet.
+The camera did not start by itself when it got its power back. Its USB programmer
+board held GPIO0 low, so the chip waited in download mode until it was reset over USB
+(see the [README](../README.md#the-camera-stays-dead-after-it-gets-power)). That is
+why the last boot reason below is `watchdog`.
 
 Afterwards, in Grafana. The dashed blue lines before the outage are restarts for
 tests. The write failures are real: the SD card had begun to fail at 18:42, and
