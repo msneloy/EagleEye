@@ -5,6 +5,7 @@
 #include "health.h"
 #include "sd_recording.h"
 #include "ml_service.h"
+#include "mqtt_service.h"
 #include "update_trial.h"
 #include "cred.h"
 #include "wifi_service.h"
@@ -104,6 +105,9 @@ extern "C" __attribute__((weak)) void app_main()
     ESP_LOGE(TAG, "HTTPS console did not start: %s; device will remain on Wi-Fi for diagnosis",
              esp_err_to_name(result));
   }
+
+  const esp_err_t mqtt_result = mqtt_service_start();
+  if (mqtt_result != ESP_OK) ESP_LOGW(TAG, "MQTT did not start: %s", esp_err_to_name(mqtt_result));
 
   finish_update_trial(result == ESP_OK);
 }

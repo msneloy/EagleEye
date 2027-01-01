@@ -1,2 +1,3 @@
 dependencies:
   espressif/esp-tflite-micro: "1.4.4"
+  espressif/mqtt: "1.2.0"

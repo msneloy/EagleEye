@@ -20,6 +20,7 @@
 #include "json_writer.h"
 #include "lan_stream.h"
 #include "mjpeg_stream.h"
+#include "mqtt_service.h"
 #include "net_logging.h"
 #include "sd_recording.h"
 #include "tls_identity.h"
@@ -46,6 +47,7 @@ constexpr char TAG[] = "httpd";
 constexpr char CONSOLE_USER[] = "admin";
 constexpr size_t STATS_CAPACITY = 3072;
 constexpr size_t METRICS_CAPACITY = 8192;
+constexpr size_t MQTT_FORM_CAPACITY = 8192; // a CA certificate, percent-encoded, plus the rest
 constexpr size_t CLIP_PAGE = 24;
 constexpr size_t LOG_CAPACITY = 8192;
 constexpr time_t UPLOAD_STALL_S = 20;
@@ -265,6 +267,7 @@ esp_err_t stats_handler(httpd_req_t *request)
   write_memory(json);
   write_storage(json);
   write_streams(json);
+  json.string("mqtt", mqtt_service_state()).string("mqtt_error", mqtt_service_error());
   json.string("stream_token", stream_token).end_object();
   return send_json(request, text.get(), json);
 }
@@ -511,6 +514,70 @@ esp_err_t settings_post_handler(httpd_req_t *request)
   return settings_get_handler(request);
 }
 
+esp_err_t mqtt_get_handler(httpd_req_t *request)
+{
+  if (!authorize(request)) return ESP_OK;
+  mqtt_settings_t settings = mqtt_service_settings();
+  const bool have_password = settings.password[0] != '\0';
+  memset(settings.password, 0, sizeof(settings.password));
+  char text[768];
+  JsonWriter json(text, sizeof(text));
+  json.begin_object()
+      .boolean("enabled", settings.enabled)
+      .string("url", settings.url)
+      .string("user", settings.user)
+      .boolean("password_set", have_password)
+      .boolean("ca_set", mqtt_service_has_ca())
+      .string("name", settings.name)
+      .integer("interval", settings.interval_s)
+      .integer("interval_min", MIN_MQTT_INTERVAL_S)
+      .integer("interval_max", MAX_MQTT_INTERVAL_S)
+      .string("state", mqtt_service_state())
+      .string("error", mqtt_service_error())
+      .end_object();
+  return send_json(request, text, json);
+}
+
+// Updates value if key is present. False if it is present but does not fit.
+bool take_text(const char *body, const char *key, char *value, size_t capacity)
+{
+  return !has_field(body, key) || form_value(body, key, value, capacity);
+}
+
+// What the form leaves out stays as it is. So the page can send everything
+// else without knowing the password.
+esp_err_t mqtt_post_handler(httpd_req_t *request)
+{
+  if (!authorize_change(request)) return ESP_OK;
+  heap_text body = allocate_text(MQTT_FORM_CAPACITY);
+  heap_text ca = allocate_text(MQTT_CA_CAPACITY);
+  if (body == nullptr || ca == nullptr) return httpd_resp_send_500(request);
+  if (!read_form(request, body.get(), MQTT_FORM_CAPACITY)) return ESP_OK;
+  mqtt_settings_t settings = mqtt_service_settings();
+  uint32_t enabled = settings.enabled;
+  const bool new_ca = has_field(body.get(), "ca");
+  const bool valid = take_setting(body.get(), "enabled", 0, 1, enabled) &&
+                     take_setting(body.get(), "interval", MIN_MQTT_INTERVAL_S, MAX_MQTT_INTERVAL_S, settings.interval_s) &&
+                     take_text(body.get(), "url", settings.url, sizeof(settings.url)) &&
+                     take_text(body.get(), "user", settings.user, sizeof(settings.user)) &&
+                     take_text(body.get(), "password", settings.password, sizeof(settings.password)) &&
+                     take_text(body.get(), "name", settings.name, sizeof(settings.name)) &&
+                     (!new_ca || form_value(body.get(), "ca", ca.get(), MQTT_CA_CAPACITY));
+  memset(body.get(), 0, MQTT_FORM_CAPACITY);
+  settings.enabled = enabled != 0;
+  if (settings.user[0] == '\0') settings.password[0] = '\0'; // no user, no password
+  const char *reason = "A setting is too long or out of range";
+  const esp_err_t result = valid ? mqtt_service_save(settings, new_ca ? ca.get() : nullptr, reason) : ESP_ERR_INVALID_ARG;
+  memset(settings.password, 0, sizeof(settings.password));
+  if (result != ESP_OK && reason != nullptr) return bad_request(request, reason);
+  if (result != ESP_OK)
+  {
+    httpd_resp_set_status(request, "500 Internal Server Error");
+    return httpd_resp_sendstr(request, esp_err_to_name(result));
+  }
+  return mqtt_get_handler(request);
+}
+
 // The camera cannot reach a time server (its WAN route is blocked), so the
 // dashboard hands over the browser's clock. It dates the clips.
 esp_err_t time_handler(httpd_req_t *request)
@@ -671,6 +738,8 @@ esp_err_t app_httpd_start(const char *password)
       {.uri = "/snapshot.jpg", .method = HTTP_GET, .handler = snapshot_handler, .user_ctx = nullptr},
       {.uri = "/settings", .method = HTTP_GET, .handler = settings_get_handler, .user_ctx = nullptr},
       {.uri = "/settings", .method = HTTP_POST, .handler = settings_post_handler, .user_ctx = nullptr},
+      {.uri = "/mqtt", .method = HTTP_GET, .handler = mqtt_get_handler, .user_ctx = nullptr},
+      {.uri = "/mqtt", .method = HTTP_POST, .handler = mqtt_post_handler, .user_ctx = nullptr},
       {.uri = "/time", .method = HTTP_POST, .handler = time_handler, .user_ctx = nullptr},
       {.uri = "/clips", .method = HTTP_GET, .handler = clips_handler, .user_ctx = nullptr},
       {.uri = "/format", .method = HTTP_POST, .handler = format_handler, .user_ctx = nullptr},

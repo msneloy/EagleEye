@@ -49,3 +49,10 @@ CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4
 # (250 / 1500) froze the picture for 1.5 s after each lost last packet.
 CONFIG_LWIP_TCP_TMR_INTERVAL=100
 CONFIG_LWIP_TCP_RTO_TIME=400
+
+# MQTT: its task stack (6 KB) and buffers go to PSRAM, so that switching it on
+# costs next to no internal RAM. Code on that stack must not touch flash or NVS.
+CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
+CONFIG_MQTT_TASK_STACK_ON_EXTERNAL_MEMORY=y
+CONFIG_MQTT_BUFFERS_ON_EXTERNAL_MEMORY=y
+CONFIG_MQTT_TRANSPORT_WEBSOCKET=n

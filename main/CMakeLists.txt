@@ -11,6 +11,7 @@ idf_component_register(
         "../src/https_server.cpp"
         "../src/lan_stream.cpp"
         "../src/mjpeg_stream.cpp"
+        "../src/mqtt_service.cpp"
         "../src/sd_recording.cpp"
         "../src/tls_identity.cpp"
         "../src/tls_memory.cpp"
@@ -44,6 +45,7 @@ idf_component_register(
         mbedtls
         esp-tflite-micro
         net_logging
+        mqtt
 )
 
 # src/https_server.cpp takes over one function inside ESP-IDF's web server, and

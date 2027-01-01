@@ -156,6 +156,8 @@ figcaption b{font-weight:600}
 .set{display:grid;grid-template-columns:auto minmax(0,1fr) 3em;gap:calc(11*var(--u)) calc(14*var(--u));align-items:center}
 .set select{grid-column:2/-1}
 .set output{text-align:right}
+.set.two{grid-template-columns:auto minmax(0,1fr);margin-top:calc(11*var(--u))}
+#mq{margin-top:calc(16*var(--u));padding-top:calc(14*var(--u));border-top:1px solid var(--ln)}
 #wifi{margin-top:calc(16*var(--u));padding-top:calc(4*var(--u));border-top:1px solid var(--ln)}
 /* dialog and messages */
 dialog{max-width:min(calc(560*var(--u)),92vw);padding:calc(20*var(--u));color:var(--tx);background:#0a180f;border:1px solid var(--l2)}
@@ -267,6 +269,20 @@ dialog p{margin:0 0 calc(16*var(--u))}
       <label class="row" style="margin-top:0"><input type="checkbox" id="mx"> Prometheus metrics</label>
       <div class="small mu" style="margin-top:calc(6*var(--u))">Health numbers at <span id="mxu"></span>, for a Prometheus server. It logs in like you do, and needs this camera's certificate to trust it.</div>
       <div class="row"><a class="btn" href="/certificate.pem" download="eagleeye.pem">Download certificate</a></div>
+      <form id="mq" autocomplete="off">
+        <label class="row" style="margin-top:0"><input type="checkbox" id="qe"> MQTT, with Home Assistant discovery</label>
+        <div class="small" style="margin-top:calc(6*var(--u))" id="qs">—</div>
+        <div class="set two">
+          <label for="qu">Broker</label><input id="qu" placeholder="mqtt://192.168.1.5:1883" maxlength="95" spellcheck="false">
+          <label for="qn">User</label><input id="qn" maxlength="63" autocomplete="off">
+          <label for="qp">Password</label><input id="qp" type="password" maxlength="63" autocomplete="new-password">
+          <label for="qd">Device name</label><input id="qd" maxlength="31">
+          <label for="qi">Every … seconds</label><input id="qi" type="number">
+          <label for="qc">CA certificate</label><input id="qc" type="file" accept=".pem,.crt,.cer">
+        </div>
+        <div class="small mu" style="margin-top:calc(11*var(--u))">mqtt:// is not encrypted: the password crosses your network as it is. mqtts:// needs the broker's CA certificate.</div>
+        <div class="row"><span class="sp"></span><button class="pri">Apply</button></div>
+      </form>
     </div>
     <div class="tab" id="cfg" role="tabpanel" aria-labelledby="t-cfg" hidden>
       <div class="set">
@@ -411,6 +427,7 @@ function render(s){
   const w=$('who');w.replaceChildren(...(s.clients.length?s.clients:[null]).map(c=>{const l=el('li');
     if(!c)l.append(el('span','mu','No stream clients'));
     else l.append(el('span','',c.ip+' · '+{lan:'NVR',console:'browser',playback:'clip'}[c.kind]),el('span','mu',(c.fps_x10/10).toFixed(1)+' fps · '+span(c.s)));return l}));
+  if(Q)mqState(s.mqtt,s.mqtt_error);
   if(s.sd_mounted&&s.sd_latest+':'+s.sd_clips!=lastClip){lastClip=s.sd_latest+':'+s.sd_clips;loadClips()}
   if(!s.sd_mounted&&lastClip!='none'){lastClip='none';$('clips').replaceChildren(el('li','note','No card. Insert a FAT32 card and restart, or use Format SD to set one up.'))}
 }
@@ -419,7 +436,7 @@ async function poll(){
   try{const s=await(await api('/stats')).json(),was=S;S=s;failures=0;render(s);
     if(s.clock==null||Math.abs(s.clock-Date.now()/1000)>5)api('/time',{epoch:Math.floor(Date.now()/1000)}).catch(()=>{});
     if(token!=s.stream_token||!was||was.camera_ready!=s.camera_ready){token=s.stream_token;if(!playing)live()}
-    if(!was||was.uptime_s>s.uptime_s){loadConfig();loadOta()}
+    if(!was||was.uptime_s>s.uptime_s){loadConfig();loadMqtt();loadOta()}
   }catch(e){if(++failures>1){$('link').className='off';set('link','LOST');eye(false)}}
   finally{busy=false}}
 
@@ -463,6 +480,22 @@ $('lan').onchange=async()=>{const on=$('lan').checked;
   change({lan:on?1:0},on?'LAN stream open':'LAN stream closed')};
 $('mx').onchange=()=>{const on=$('mx').checked;change({metrics:on?1:0},on?'Prometheus metrics on':'Prometheus metrics off')};
 $('newpw').onclick=async()=>{if(await ask('Create a new stream password? Your NVR stops receiving pictures until you give it the new address.','New password'))change({new_password:1},'New stream password set')};
+/* MQTT. What is typed here stays until it is applied; only the state line follows the camera. */
+let Q=null;
+const mqState=(state,error)=>{const e=$('qs');e.className='small '+(state=='online'?'on':error?'wn':'mu');
+  e.textContent={off:'Off',connecting:'Connecting',online:'Connected to the broker'}[state]+(error&&state!='off'?'. '+error+'.':'')};
+function applyMqtt(q){Q=q;$('qe').checked=q.enabled;$('qu').value=q.url;$('qn').value=q.user;$('qd').value=q.name;$('qi').value=q.interval;
+  Object.assign($('qi'),{min:q.interval_min,max:q.interval_max});
+  $('qp').value='';$('qp').placeholder=q.password_set?'Saved; type to replace it':'None';
+  $('qc').value='';$('qc').title=q.ca_set?'One is saved; choose a file to replace it':'None saved';mqState(q.state,q.error)}
+async function loadMqtt(){try{applyMqtt(await(await api('/mqtt')).json())}catch(e){say('Could not read the MQTT settings: '+e.message,1)}}
+$('mq').onsubmit=async e=>{e.preventDefault();const on=$('qe').checked,b=e.submitter,f=$('qc').files[0];
+  const form={enabled:on?1:0,url:$('qu').value.trim(),user:$('qn').value,name:$('qd').value.trim(),interval:$('qi').value};
+  if($('qp').value)form.password=$('qp').value;
+  b.disabled=true;
+  try{if(f)form.ca=await f.text();applyMqtt(await(await api('/mqtt',form,25000)).json());say(on?'MQTT settings applied':'MQTT is off')}
+  catch(x){say('Not saved: '+x.message,1)}
+  b.disabled=false};
 $('wifi').onsubmit=async e=>{e.preventDefault();const ssid=$('ssid').value,password=$('pass').value;
   if(!ssid||password.length<8){say('Enter the network name and a password of at least 8 characters',1);return}
   if(!await ask('Save these Wi-Fi details and restart? The console login becomes the new Wi-Fi password, and the certificate is replaced.','Save and restart'))return;
