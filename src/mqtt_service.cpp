@@ -9,6 +9,7 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
+#include "esp_tls_errors.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "mbedtls/x509_crt.h"
@@ -107,8 +108,8 @@ const char *describe(const esp_mqtt_error_codes_t &codes)
                        codes.connect_return_code == MQTT_CONNECTION_REFUSE_NOT_AUTHORIZED;
     return login ? "The broker refused the user name or password" : "The broker refused the connection";
   }
-  if (codes.esp_tls_cert_verify_flags != 0)
-    return "The broker's certificate does not match the CA certificate or the address";
+  if (codes.esp_tls_last_esp_err == ESP_ERR_MBEDTLS_SSL_HANDSHAKE_FAILED)
+    return "No secure connection: does the CA certificate belong to this broker, and is its address right?";
   return "The broker does not answer";
 }
 

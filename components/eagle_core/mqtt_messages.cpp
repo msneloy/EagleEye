@@ -14,7 +14,7 @@ struct sensor_t
   const char *device_class; // nullptr: Home Assistant has none that fits
   const char *unit;
   const char *state_class;  // nullptr: text
-  const char *display_unit; // what to show instead of a long number of bytes
+  uint32_t divide_by;       // what makes `unit` of the number in the message; 0: nothing
   bool on_off;              // a binary_sensor
 };
 
@@ -22,37 +22,46 @@ constexpr char MEASUREMENT[] = "measurement";
 constexpr char INCREASING[] = "total_increasing"; // a counter: may restart at 0
 
 constexpr sensor_t SENSORS[] = {
-    {"uptime_seconds", "Uptime", "duration", "s", MEASUREMENT, "h", false},
-    {"cpu_core0_percent", "Core 0 load", nullptr, "%", MEASUREMENT, nullptr, false},
-    {"cpu_core1_percent", "Core 1 load", nullptr, "%", MEASUREMENT, nullptr, false},
-    {"chip_temperature_celsius", "Chip temperature", "temperature", "°C", MEASUREMENT, nullptr, false},
-    {"wifi_rssi_dbm", "Wi-Fi signal", "signal_strength", "dBm", MEASUREMENT, nullptr, false},
-    {"wifi_reconnects", "Wi-Fi reconnects", nullptr, nullptr, INCREASING, nullptr, false},
-    {"heap_free_bytes", "Free heap", "data_size", "B", MEASUREMENT, "kB", false},
-    {"heap_largest_free_block_bytes", "Largest free heap block", "data_size", "B", MEASUREMENT, "kB", false},
-    {"heap_min_free_bytes", "Least free heap", "data_size", "B", MEASUREMENT, "kB", false},
-    {"psram_free_bytes", "Free PSRAM", "data_size", "B", MEASUREMENT, "MB", false},
-    {"camera_ready", "Camera", "connectivity", nullptr, nullptr, nullptr, true},
-    {"camera_frame_rate", "Frame rate", nullptr, "fps", MEASUREMENT, nullptr, false},
-    {"camera_frames_captured", "Frames captured", nullptr, nullptr, INCREASING, nullptr, false},
-    {"camera_frames_dropped", "Frames dropped", nullptr, nullptr, INCREASING, nullptr, false},
-    {"camera_capture_errors", "Capture errors", nullptr, nullptr, INCREASING, nullptr, false},
-    {"stream_clients_console", "Browser viewers", nullptr, nullptr, MEASUREMENT, nullptr, false},
-    {"stream_clients_lan", "NVR viewers", nullptr, nullptr, MEASUREMENT, nullptr, false},
-    {"stream_clients_playback", "Clip viewers", nullptr, nullptr, MEASUREMENT, nullptr, false},
-    {"sd_mounted", "SD card", "connectivity", nullptr, nullptr, nullptr, true},
-    {"sd_size_bytes", "SD card size", "data_size", "B", MEASUREMENT, "GB", false},
-    {"sd_free_bytes", "SD card free", "data_size", "B", MEASUREMENT, "GB", false},
-    {"clips_recorded", "Clips recorded", nullptr, nullptr, INCREASING, nullptr, false},
-    {"clips_deleted", "Clips deleted", nullptr, nullptr, INCREASING, nullptr, false},
-    {"encrypt_failures", "Encryption failures", nullptr, nullptr, INCREASING, nullptr, false},
-    {"write_failures", "Write failures", nullptr, nullptr, INCREASING, nullptr, false},
-    {"boot_reason", "Last boot reason", nullptr, nullptr, nullptr, nullptr, false},
-    {"ota_state", "Update state", nullptr, nullptr, nullptr, nullptr, false},
-    {"partition", "Update slot", nullptr, nullptr, nullptr, nullptr, false},
+    {"uptime_seconds", "Uptime", "duration", "h", MEASUREMENT, 3600, false},
+    {"cpu_core0_percent", "Core 0 load", nullptr, "%", MEASUREMENT, 0, false},
+    {"cpu_core1_percent", "Core 1 load", nullptr, "%", MEASUREMENT, 0, false},
+    {"chip_temperature_celsius", "Chip temperature", "temperature", "°C", MEASUREMENT, 0, false},
+    {"wifi_rssi_dbm", "Wi-Fi signal", "signal_strength", "dBm", MEASUREMENT, 0, false},
+    {"wifi_reconnects", "Wi-Fi reconnects", nullptr, nullptr, INCREASING, 0, false},
+    {"heap_free_bytes", "Free heap", "data_size", "kB", MEASUREMENT, 1000, false},
+    {"heap_largest_free_block_bytes", "Largest free heap block", "data_size", "kB", MEASUREMENT, 1000, false},
+    {"heap_min_free_bytes", "Least free heap", "data_size", "kB", MEASUREMENT, 1000, false},
+    {"psram_free_bytes", "Free PSRAM", "data_size", "MB", MEASUREMENT, 1000000, false},
+    {"camera_ready", "Camera", "connectivity", nullptr, nullptr, 0, true},
+    {"camera_frame_rate", "Frame rate", nullptr, "fps", MEASUREMENT, 0, false},
+    {"camera_frames_captured", "Frames captured", nullptr, nullptr, INCREASING, 0, false},
+    {"camera_frames_dropped", "Frames dropped", nullptr, nullptr, INCREASING, 0, false},
+    {"camera_capture_errors", "Capture errors", nullptr, nullptr, INCREASING, 0, false},
+    {"stream_clients_console", "Browser viewers", nullptr, nullptr, MEASUREMENT, 0, false},
+    {"stream_clients_lan", "NVR viewers", nullptr, nullptr, MEASUREMENT, 0, false},
+    {"stream_clients_playback", "Clip viewers", nullptr, nullptr, MEASUREMENT, 0, false},
+    {"sd_mounted", "SD card", "connectivity", nullptr, nullptr, 0, true},
+    {"sd_size_bytes", "SD card size", "data_size", "GB", MEASUREMENT, 1000000000, false},
+    {"sd_free_bytes", "SD card free", "data_size", "GB", MEASUREMENT, 1000000000, false},
+    {"clips_recorded", "Clips recorded", nullptr, nullptr, INCREASING, 0, false},
+    {"clips_deleted", "Clips deleted", nullptr, nullptr, INCREASING, 0, false},
+    {"encrypt_failures", "Encryption failures", nullptr, nullptr, INCREASING, 0, false},
+    {"write_failures", "Write failures", nullptr, nullptr, INCREASING, 0, false},
+    {"boot_reason", "Last boot reason", nullptr, nullptr, nullptr, 0, false},
+    {"ota_state", "Update state", nullptr, nullptr, nullptr, 0, false},
+    {"partition", "Update slot", nullptr, nullptr, nullptr, 0, false},
 };
 
 bool fits(int written, size_t capacity) { return written > 0 && static_cast<size_t>(written) < capacity; }
+
+// Home Assistant evaluates this on every state message. It shows "none" as unknown.
+bool value_template(const sensor_t &sensor, char *text, size_t capacity)
+{
+  if (sensor.on_off) return fits(snprintf(text, capacity, "{{ 'ON' if value_json.%s else 'OFF' }}", sensor.key), capacity);
+  if (sensor.divide_by == 0) return fits(snprintf(text, capacity, "{{ value_json.%s }}", sensor.key), capacity);
+  return fits(snprintf(text, capacity, "{{ none if value_json.%s is none else (value_json.%s / %lu) | round(2) }}",
+                       sensor.key, sensor.key, static_cast<unsigned long>(sensor.divide_by)), capacity);
+}
 
 bool device_topic(const mqtt_device_t &device, const char *end, char *topic, size_t capacity)
 {
@@ -111,12 +120,11 @@ bool mqtt_discovery(size_t index, const mqtt_device_t &device, char *topic, size
 {
   if (index >= mqtt_sensor_count()) return false;
   const sensor_t &sensor = SENSORS[index];
-  char state[MQTT_TOPIC_CAPACITY], availability[MQTT_TOPIC_CAPACITY], unique_id[80], value[80];
+  char state[MQTT_TOPIC_CAPACITY], availability[MQTT_TOPIC_CAPACITY], unique_id[80], value[160];
   if (!mqtt_state_topic(device, state, sizeof(state)) ||
       !mqtt_availability_topic(device, availability, sizeof(availability)) ||
       !fits(snprintf(unique_id, sizeof(unique_id), "eagleeye_%s_%s", device.id, sensor.key), sizeof(unique_id)) ||
-      !fits(snprintf(value, sizeof(value), sensor.on_off ? "{{ 'ON' if value_json.%s else 'OFF' }}"
-                                                         : "{{ value_json.%s }}", sensor.key), sizeof(value)) ||
+      !value_template(sensor, value, sizeof(value)) ||
       !fits(snprintf(topic, topic_capacity, "homeassistant/%s/eagleeye_%s/%s/config",
                      sensor.on_off ? "binary_sensor" : "sensor", device.id, sensor.key), topic_capacity))
     return false;
@@ -131,7 +139,6 @@ bool mqtt_discovery(size_t index, const mqtt_device_t &device, char *topic, size
   if (sensor.device_class != nullptr) json.string("device_class", sensor.device_class);
   if (sensor.unit != nullptr) json.string("unit_of_measurement", sensor.unit);
   if (sensor.state_class != nullptr) json.string("state_class", sensor.state_class);
-  if (sensor.display_unit != nullptr) json.string("suggested_unit_of_measurement", sensor.display_unit);
   json.begin_object("device")
       .begin_array("identifiers").string(nullptr, device.id).end_array()
       .string("name", device.name)
