@@ -63,9 +63,10 @@ h2{margin:0;font-size:calc(17*var(--u));font-weight:600}
 .sp{flex:1}
 .grow{flex:1}
 /* controls */
-button,input,select{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--l2);border-radius:2px;padding:calc(5*var(--u)) calc(11*var(--u));min-width:0}
-button{cursor:pointer;background:#0d2316;white-space:nowrap}
+button,.btn,input,select{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--l2);border-radius:2px;padding:calc(5*var(--u)) calc(11*var(--u));min-width:0}
+button,.btn{cursor:pointer;background:#0d2316;white-space:nowrap}
 button:hover:not(:disabled){border-color:var(--ac)}
+.btn{text-decoration:none}.btn:hover{border-color:var(--ac)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:1px solid var(--ac);outline-offset:1px}
 button.pri{background:var(--ac);border-color:var(--ac);color:#02150a;font-weight:700}
@@ -240,7 +241,7 @@ dialog p{margin:0 0 calc(16*var(--u))}
     </div>
   </section>
   <section class="pnl grow">
-    <div class="tabs" role="tablist"><button role="tab" id="t-rec" aria-controls="rec">Recordings</button><button role="tab" id="t-net" aria-controls="net">Network</button><button role="tab" id="t-cfg" aria-controls="cfg">Settings</button><button role="tab" id="t-ota" aria-controls="ota">Firmware</button></div>
+    <div class="tabs" role="tablist"><button role="tab" id="t-rec" aria-controls="rec">Recordings</button><button role="tab" id="t-net" aria-controls="net">Network</button><button role="tab" id="t-mon" aria-controls="mon">Monitor</button><button role="tab" id="t-cfg" aria-controls="cfg">Settings</button><button role="tab" id="t-ota" aria-controls="ota">Firmware</button></div>
     <div class="tab" id="rec" role="tabpanel" aria-labelledby="t-rec">
       <div class="sd">
         <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="va" id="sdg" pathLength="100" cx="50" cy="50" r="44"/></svg><div><b id="sdp">—</b><span class="lb">full</span></div></div>
@@ -261,6 +262,11 @@ dialog p{margin:0 0 calc(16*var(--u))}
       <div id="urls"></div>
       <div class="row"><button id="newpw">New password</button></div>
       <ul id="who"></ul>
+    </div>
+    <div class="tab" id="mon" role="tabpanel" aria-labelledby="t-mon" hidden>
+      <label class="row" style="margin-top:0"><input type="checkbox" id="mx"> Prometheus metrics</label>
+      <div class="small mu" style="margin-top:calc(6*var(--u))">Health numbers at <span id="mxu"></span>, for a Prometheus server. It logs in like you do, and needs this camera's certificate to trust it.</div>
+      <div class="row"><a class="btn" href="/certificate.pem" download="eagleeye.pem">Download certificate</a></div>
     </div>
     <div class="tab" id="cfg" role="tabpanel" aria-labelledby="t-cfg" hidden>
       <div class="set">
@@ -440,7 +446,7 @@ function applyConfig(c){C=c;
   Object.assign($('sq'),{min:c.quality_min,max:c.quality_max});$('sq').value=flip(c.quality);
   Object.assign($('sf'),{min:c.fps_min,max:c.fps_max});$('sf').value=c.fps;
   $('sl').value=c.led;$('sb').value=c.led_level;outs();
-  $('lan').checked=c.lan;set('port',c.lan_port);
+  $('lan').checked=c.lan;$('mx').checked=c.metrics;set('mxu','https://'+location.host+'/metrics');set('port',c.lan_port);
   const host=(S&&S.wifi_ip||location.hostname)+':'+c.lan_port,url=(p,path)=>'http://'+c.stream_user+':'+p+'@'+host+path,
     rows=[['Stream',p=>url(p,'/stream')],['Snapshot',p=>url(p,'/snapshot.jpg')],['go2rtc source for Frigate',p=>'ffmpeg:'+url(p,'/stream')+'#input=eagleeye#video=h264']];
   $('urls').replaceChildren(...rows.map(([name,f])=>{const d=el('div','url'),b=el('button','','Copy');b.setAttribute('aria-label','Copy '+name);b.onclick=()=>copy(f(c.stream_password));
@@ -455,6 +461,7 @@ $('save').onclick=()=>change({resolution:$('sr').value,quality:flip($('sq').valu
 $('lan').onchange=async()=>{const on=$('lan').checked;
   if(on&&!await ask('Open the LAN stream? Pictures and the stream password then cross your network unencrypted. The console itself stays on HTTPS.','Open port')){$('lan').checked=false;return}
   change({lan:on?1:0},on?'LAN stream open':'LAN stream closed')};
+$('mx').onchange=()=>{const on=$('mx').checked;change({metrics:on?1:0},on?'Prometheus metrics on':'Prometheus metrics off')};
 $('newpw').onclick=async()=>{if(await ask('Create a new stream password? Your NVR stops receiving pictures until you give it the new address.','New password'))change({new_password:1},'New stream password set')};
 $('wifi').onsubmit=async e=>{e.preventDefault();const ssid=$('ssid').value,password=$('pass').value;
   if(!ssid||password.length<8){say('Enter the network name and a password of at least 8 characters',1);return}

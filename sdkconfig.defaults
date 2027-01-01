@@ -21,6 +21,9 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER=y
+# 32 bits of microseconds wrap after 71 minutes, and /metrics promises counters
+# that only go up.
+CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y
 CONFIG_LWIP_IPV6=n
 
 # TLS buffers (about 20 KB per connection) live in PSRAM. Internal RAM could

@@ -6,6 +6,7 @@ idf_component_register(
         "../src/device_settings.cpp"
         "../src/flash_led.cpp"
         "../src/frame_hub.cpp"
+        "../src/health.cpp"
         "../src/http_common.cpp"
         "../src/https_server.cpp"
         "../src/lan_stream.cpp"

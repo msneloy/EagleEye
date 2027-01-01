@@ -54,6 +54,7 @@ esp_err_t device_settings_load()
   esp_err_t result = nvs_open(NAMESPACE, NVS_READWRITE, &storage);
   if (result != ESP_OK) return result;
   uint8_t lan = current.lan_stream;
+  uint8_t metrics = current.metrics;
   uint8_t led = static_cast<uint8_t>(current.led_mode);
   size_t resolutions = 0;
   camera_service_resolutions(&resolutions);
@@ -61,9 +62,11 @@ esp_err_t device_settings_load()
   read_u8(storage, "quality", MIN_JPEG_QUALITY, MAX_JPEG_QUALITY, current.jpeg_quality);
   read_u8(storage, "fps", MIN_STREAM_FPS, MAX_STREAM_FPS, current.stream_fps);
   read_u8(storage, "lan", 0, 1, lan);
+  read_u8(storage, "metrics", 0, 1, metrics);
   read_u8(storage, "led", 0, 2, led);
   read_u8(storage, "led_level", 1, 255, current.led_brightness);
   current.lan_stream = lan != 0;
+  current.metrics = metrics != 0;
   current.led_mode = static_cast<led_mode_t>(led);
 
   size_t size = sizeof(stream_password);
@@ -89,6 +92,7 @@ esp_err_t device_settings_save(const device_settings_t &settings)
   if (result == ESP_OK) result = nvs_set_u8(storage, "quality", settings.jpeg_quality);
   if (result == ESP_OK) result = nvs_set_u8(storage, "fps", settings.stream_fps);
   if (result == ESP_OK) result = nvs_set_u8(storage, "lan", settings.lan_stream ? 1 : 0);
+  if (result == ESP_OK) result = nvs_set_u8(storage, "metrics", settings.metrics ? 1 : 0);
   if (result == ESP_OK) result = nvs_set_u8(storage, "led", static_cast<uint8_t>(settings.led_mode));
   if (result == ESP_OK) result = nvs_set_u8(storage, "led_level", settings.led_brightness);
   if (result == ESP_OK) result = nvs_commit(storage);
