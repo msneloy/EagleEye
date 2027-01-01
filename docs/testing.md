@@ -8,13 +8,21 @@ There are three sets of tests. Each one covers what the one before it cannot.
 | Board | The ESP32 itself | Encryption, update slots, camera, SD card | `pio test -e esp32cam` |
 | Hardware in the loop (HIL) | Your computer, talking to the board | Logins, pages, streams | `pytest hil` |
 
-Results on 31 December 2026:
+GitHub also checks the files in `monitoring/` on every push, among them a test for
+each alert rule: see [monitoring.md](monitoring.md#testing).
+
+Results on 1 January 2027, for the board tests on 31 December 2026:
 
 | Set | Passed | Skipped | Known bug |
 | --- | ---: | ---: | ---: |
-| Host | 81 | 0 | 0 |
+| Host | 102 | 0 | 0 |
 | Board | 7 | 0 | 0 |
-| HIL | 51 | 0 | 0 |
+| HIL | 65 | 0 | 0 |
+
+The board tests have not passed since the monitoring work. In a run on 1 January the
+SD card no longer answered (read timeouts, which had begun in the normal firmware two
+minutes earlier): five tests passed, the clip test failed and the full-card test was
+skipped.
 
 Updates were tested by hand over Wi-Fi: with a cut-off upload, random data, one
 flipped bit, a 12 second pause halfway, the dashboard's **Install** button, and
@@ -33,8 +41,8 @@ what must stay free instead, because filling 7 GB takes too long.
 ## Host tests
 
 They need CMake, a C++20 compiler and, the first time, a network connection to
-fetch GoogleTest. The report is `test/host/build/report.xml`, in the JUnit
-format that CI systems read. GitHub keeps it with each run.
+fetch GoogleTest and a JSON parser. The report is `test/host/build/report.xml`, in
+the JUnit format that CI systems read. GitHub keeps it with each run.
 
 ### How it works
 
@@ -46,6 +54,8 @@ So the same files compile into the firmware and into a program for your computer
 | `clip_store` | Clip names and numbers, which clips to delete, the time of each picture, the bytes of the file format |
 | `http_request` | Whether a login is right, whether a form value is valid |
 | `json_writer` | The JSON the dashboard reads |
+| `metrics_writer`, `health_metrics` | The text Prometheus reads |
+| `mqtt_messages` | The MQTT topics and messages, and how long to wait before the next try |
 | `frame_pacer` | Which pictures to skip to hold a frame rate |
 | `update_trial` | When to confirm a new firmware and when to go back |
 
@@ -105,9 +115,21 @@ python3 -m venv .venv && .venv/bin/pip install -r hil/requirements.txt
 EAGLEEYE_PASSWORD='console password' .venv/bin/pytest hil --host 192.168.1.50 --junitxml=hil/report.xml
 ```
 
-They take about 30 seconds. They never format the card, install firmware or
-change the Wi-Fi details. Some open or close the LAN stream port, and put it
-back afterwards; that interrupts Frigate for a moment.
+They take a bit over a minute. They never format the card or change the Wi-Fi
+details, and install firmware only when you ask for it (see below). Some open or
+close the LAN stream port, and put it back afterwards; that interrupts Frigate for
+a moment.
+
+The MQTT tests are skipped unless there is a broker, such as the one in `monitoring/`.
+Its address must be one the board can reach:
+
+```sh
+EAGLEEYE_MQTT_PASSWORD="$(cat monitoring/secrets/mqtt_password)" EAGLEEYE_PASSWORD='console password' \
+  .venv/bin/pytest hil --host 192.168.1.50 --broker 192.168.1.5 --firmware .pio/build/esp32cam/firmware.bin
+```
+
+`--firmware` adds one test, which installs that file to restart the board. It checks
+that the broker then says `offline` in the board's name.
 
 ### What a fixture is
 
