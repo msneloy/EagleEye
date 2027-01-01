@@ -22,6 +22,8 @@ EventGroupHandle_t wifi_event_group;
 esp_netif_t *station_netif;
 esp_netif_t *access_point_netif;
 std::atomic_bool connected{false};
+std::atomic_bool connection_lost{false};
+std::atomic<uint32_t> reconnects{0};
 std::atomic<uint32_t> station_ipv4{0};
 std::atomic_bool reconnect_enabled{true};
 std::atomic_bool setup_ap_active{false};
@@ -72,7 +74,8 @@ void wifi_event_handler(void *, esp_event_base_t event_base, int32_t event_id, v
   if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED)
   {
     const auto *event = static_cast<wifi_event_sta_disconnected_t *>(event_data);
-    connected.store(false);
+    // Every failed attempt ends up here too; only the first one lost a connection.
+    if (connected.exchange(false)) connection_lost.store(true);
     station_ipv4.store(0);
     xEventGroupClearBits(wifi_event_group, CONNECTED_BIT);
     const bool should_reconnect = reconnect_enabled.load();
@@ -106,6 +109,7 @@ void wifi_event_handler(void *, esp_event_base_t event_base, int32_t event_id, v
       return;
     }
     connected.store(true);
+    if (connection_lost.exchange(false)) reconnects.fetch_add(1);
     station_ipv4.store(event->ip_info.ip.addr);
     xEventGroupSetBits(wifi_event_group, CONNECTED_BIT);
     ESP_LOGI(TAG, "Connected; IP address: " IPSTR, IP2STR(&event->ip_info.ip));
@@ -431,6 +435,8 @@ bool wifi_service_is_connected()
 {
   return connected.load();
 }
+
+uint32_t wifi_service_reconnects() { return reconnects.load(); }
 
 bool wifi_service_is_local_peer(uint32_t ipv4_network_order)
 {

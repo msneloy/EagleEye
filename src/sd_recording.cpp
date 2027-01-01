@@ -53,6 +53,10 @@ std::atomic<bool> recording{false};
 std::atomic<uint64_t> total_bytes{0};
 std::atomic<uint64_t> free_bytes{0};
 std::atomic<uint32_t> clip_count{0};
+std::atomic<uint32_t> clips_recorded{0};
+std::atomic<uint32_t> clips_deleted{0};
+std::atomic<uint32_t> encrypt_failures{0};
+std::atomic<uint32_t> write_failures{0};
 std::atomic<uint32_t> write_bytes_per_second{0};
 std::atomic<uint32_t> latest_sequence{0};
 std::atomic<uint32_t> oldest_sequence{0};
@@ -94,12 +98,16 @@ bool encrypt_and_write_frame(int file, psa_key_id_t key, const clip_header_t &he
   frame_header_t frame;
   const int64_t started_us = esp_timer_get_time();
   if (!clip_crypto_seal(key, header, index, data, static_cast<uint32_t>(length), sealed + FRAME_HEADER_SIZE, frame))
+  {
+    encrypt_failures.fetch_add(1);
     return false;
+  }
   const int64_t sealed_us = esp_timer_get_time();
   uint8_t bytes[FRAME_HEADER_SIZE];
   clip_encode_frame_header(frame, bytes);
   memcpy(sealed, bytes, sizeof(bytes));
   const bool okay = write_all(file, sealed, FRAME_HEADER_SIZE + length);
+  if (!okay) write_failures.fetch_add(1);
   const int64_t write_us = esp_timer_get_time() - sealed_us;
   work.encrypt_us += sealed_us - started_us;
   work.write_us += write_us;
@@ -199,6 +207,7 @@ public:
     const int64_t started_us = esp_timer_get_time();
     const bool removed = clip_path(sequence, true, path) && unlink(path) == 0;
     const int64_t removed_us = esp_timer_get_time();
+    if (removed) clips_deleted.fetch_add(1);
     if (!refresh_clip_index() || !removed) return false;
     ESP_LOGI(TAG, "Removed oldest clip %s to free card space (%lu ms, %lu ms to list the rest)", path,
              static_cast<unsigned long>((removed_us - started_us) / 1000),
@@ -239,7 +248,11 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
   char final_path[64];
   if (!clip_path(sequence, false, temporary_path) || !clip_path(sequence, true, final_path)) return false;
   const int file = open(temporary_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  if (file < 0) return false;
+  if (file < 0)
+  {
+    write_failures.fetch_add(1);
+    return false;
+  }
 
   clip_header_t header = {{}, width, height, RECORD_FPS};
   esp_fill_random(header.nonce_prefix, sizeof(header.nonce_prefix));
@@ -248,6 +261,7 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
       heap_caps_malloc(FRAME_HEADER_SIZE + MAX_JPEG_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (key == 0 || sealed == nullptr || !write_clip_header(file, header))
   {
+    (key == 0 ? encrypt_failures : write_failures).fetch_add(1);
     heap_caps_free(sealed);
     if (key != 0) psa_destroy_key(key);
     close(file);
@@ -279,9 +293,14 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
     {
       if (frames == 0) first_us = frame->captured_us;
       slot = clip_frame_slot(frame->captured_us - first_us, RECORD_FPS, slot);
-      okay = frame->length <= MAX_JPEG_SIZE &&
-             encrypt_and_write_frame(file, key, header, static_cast<uint32_t>(slot), frame->data, frame->length,
-                                     sealed, work);
+      if (frame->length <= MAX_JPEG_SIZE)
+        okay = encrypt_and_write_frame(file, key, header, static_cast<uint32_t>(slot), frame->data, frame->length,
+                                       sealed, work);
+      else
+      {
+        write_failures.fetch_add(1);
+        okay = false;
+      }
       written += frame->length;
       if (okay) current_frames.store(++frames);
     }
@@ -303,12 +322,19 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
         free_bytes.store(available);
         total_bytes.store(capacity);
       }
-      if (available < keep_free_bytes.load() && !make_room()) { okay = false; break; }
+      if (available < keep_free_bytes.load() && !make_room())
+      {
+        write_failures.fetch_add(1);
+        okay = false;
+        break;
+      }
     }
   }
 
   current_sequence.store(0);
-  okay = close(file) == 0 && okay; // also writes what FatFs still holds
+  const bool closed = close(file) == 0; // also writes what FatFs still holds
+  if (!closed) write_failures.fetch_add(1);
+  okay = closed && okay;
   heap_caps_free(sealed);
   psa_destroy_key(key);
   if (!okay || frames == 0)
@@ -318,6 +344,7 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
   }
   if (rename(temporary_path, final_path) != 0)
   {
+    write_failures.fetch_add(1);
     unlink(temporary_path);
     return false;
   }
@@ -329,6 +356,7 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
     free_bytes.store(available);
     total_bytes.store(capacity);
   }
+  clips_recorded.fetch_add(1);
   ESP_LOGI(TAG, "Saved %s (%lu frames; each %lu ms to encrypt, %lu ms to write, longest write %lu ms)", final_path,
            static_cast<unsigned long>(frames), static_cast<unsigned long>(work.encrypt_us / 1000 / frames),
            static_cast<unsigned long>(work.write_us / 1000 / frames),
@@ -365,6 +393,7 @@ void recording_task(void *)
     if (!make_room())
     {
       recording.store(false);
+      write_failures.fetch_add(1);
       ESP_LOGE(TAG, "No free SD space and no old recording can be removed");
       vTaskDelay(pdMS_TO_TICKS(5000));
       continue;
@@ -659,6 +688,10 @@ sd_recording_status_t sd_recording_get_status()
   status.oldest_sequence = oldest_sequence.load();
   status.latest_time = latest_time.load();
   status.oldest_time = oldest_time.load();
+  status.clips_recorded = clips_recorded.load();
+  status.clips_deleted = clips_deleted.load();
+  status.encrypt_failures = encrypt_failures.load();
+  status.write_failures = write_failures.load();
   status.current_sequence = current_sequence.load();
   if (status.current_sequence != 0)
   {

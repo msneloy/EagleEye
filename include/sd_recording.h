@@ -24,6 +24,11 @@ struct sd_recording_status_t
   uint32_t current_frames;
   int64_t oldest_time; // Unix time the clip ended, 0 if the clock was not set
   int64_t latest_time;
+  // Since the start. They only go up.
+  uint32_t clips_recorded;
+  uint32_t clips_deleted;    // the oldest, to make room
+  uint32_t encrypt_failures; // pictures, or a clip whose key could not be loaded
+  uint32_t write_failures;   // pictures, or a clip that could not be opened or closed, or no room for one
 };
 
 struct sd_clip_t

@@ -46,6 +46,7 @@ struct frame_hub_status_t
   uint32_t errors;
   uint32_t dropped;     // no free slot: every one was borrowed
   uint32_t interval_ms; // between the last two pictures, 0 before that
+  uint32_t fps_x10;     // over the last few seconds, 0 once the pictures stop
   uint32_t last_bytes;
   uint16_t width;
   uint16_t height;
