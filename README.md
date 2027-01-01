@@ -405,6 +405,11 @@ upload. View startup logs with:
 pio device monitor -e esp32cam
 ```
 
+Linux normally supplies USB serial drivers in the kernel. If the adapter does
+not appear, identify its USB-UART chip (commonly CH340 or CP210x) and install
+the matching driver for the host OS. This host detects a CH340 adapter at
+`/dev/ttyUSB0`; whether it is wired to the camera board must be confirmed.
+
 ### The camera stays dead after it gets power
 
 On a programmer board whose USB chip drives GPIO0, the ESP32-CAM can start in
@@ -417,8 +422,3 @@ The firmware cannot prevent it, because it has not started yet.
 Press the reset button on the ESP32-CAM to start it. For permanent use, take the
 camera off the programmer and power it through its 5V and GND pins, so that nothing
 is connected to GPIO0. That setup has not been tested here.
-
-Linux normally supplies USB serial drivers in the kernel. If the adapter does
-not appear, identify its USB-UART chip (commonly CH340 or CP210x) and install
-the matching driver for the host OS. This host detects a CH340 adapter at
-`/dev/ttyUSB0`; whether it is wired to the camera board must be confirmed.
