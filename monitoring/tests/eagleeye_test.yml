@@ -1,0 +1,182 @@
+# Unit tests for the alert rules: promtool test rules tests/eagleeye_test.yml
+# Each one feeds a made-up history into a rule and checks it before its `for:`
+# time is over (pending), after it (firing), and for a healthy camera (silent).
+#
+# "0x8" is the value 0 and 8 more of it, one every interval, "1+2x8" goes up by
+# 2 each time, and "_" is a scrape that found nothing.
+rule_files:
+  - ../rules/eagleeye.yml
+
+evaluation_interval: 15s
+
+tests:
+  - name: EagleEyeDown is pending for a minute, then fires, then is over
+    interval: 15s
+    input_series:
+      - series: 'up{job="eagleeye", instance="cam", device="eagleeye"}'
+        values: '1x3 0x7 1x10' # down from 1m to 2m45s
+      - series: 'up{job="eagleeye", instance="cam2", device="healthy"}'
+        values: '1x30'
+      - series: 'up{job="something else", instance="other"}'
+        values: '0x30'
+    promql_expr_test:
+      - expr: ALERTS{alertname="EagleEyeDown"}
+        eval_time: 1m45s
+        exp_samples:
+          - labels: 'ALERTS{alertname="EagleEyeDown", alertstate="pending", job="eagleeye", instance="cam", device="eagleeye", severity="critical"}'
+            value: 1
+      - expr: ALERTS{alertname="EagleEyeDown"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'ALERTS{alertname="EagleEyeDown", alertstate="firing", job="eagleeye", instance="cam", device="eagleeye", severity="critical"}'
+            value: 1
+    alert_rule_test:
+      - {eval_time: 45s, alertname: EagleEyeDown, exp_alerts: []}
+      - {eval_time: 1m45s, alertname: EagleEyeDown, exp_alerts: []} # pending alerts are not listed
+      - eval_time: 2m
+        alertname: EagleEyeDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: eagleeye, instance: cam, device: eagleeye}
+            exp_annotations:
+              summary: eagleeye does not answer
+              description: No metrics from cam for over a minute. It may be without power or Wi-Fi.
+      - {eval_time: 3m, alertname: EagleEyeDown, exp_alerts: []}
+
+  - name: EagleEyeDown forgives one or two failed scrapes
+    interval: 15s
+    input_series:
+      - series: 'up{job="eagleeye", instance="cam", device="eagleeye"}'
+        values: '1 0 0 1 0 0 1 0 1 1'
+    promql_expr_test:
+      - {expr: 'count_over_time(ALERTS{alertstate="firing"}[3m])', eval_time: 2m15s, exp_samples: []}
+
+  - name: EagleEyeLowHeap looks at the total and at the largest block
+    interval: 1m
+    input_series:
+      - series: 'eagleeye_heap_free_bytes{device="total"}'
+        values: '80000x4 24000x20'
+      - series: 'eagleeye_heap_largest_free_block_bytes{device="total"}'
+        values: '40000x24'
+      - series: 'eagleeye_heap_free_bytes{device="block"}'
+        values: '80000x24'
+      - series: 'eagleeye_heap_largest_free_block_bytes{device="block"}'
+        values: '40000x4 8000x20'
+      - series: 'eagleeye_heap_free_bytes{device="dip"}' # never 5 minutes in a row
+        values: '24000x3 80000 24000x3 80000x15'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="EagleEyeLowHeap", alertstate="pending"})
+        eval_time: 9m
+        exp_samples: [{labels: '{}', value: 2}]
+    alert_rule_test:
+      - {eval_time: 9m, alertname: EagleEyeLowHeap, exp_alerts: []}
+      - eval_time: 10m
+        alertname: EagleEyeLowHeap
+        exp_alerts:
+          - exp_labels: {severity: warning, device: total}
+            exp_annotations:
+              summary: total is low on memory
+              description: 23.44kiB of internal RAM left for 5 minutes. A leak ends in a restart.
+          - exp_labels: {severity: warning, device: block}
+            exp_annotations:
+              summary: block is low on memory
+              description: 7.812kiB of internal RAM left for 5 minutes. A leak ends in a restart.
+
+  - name: EagleEyeSdAlmostFull accepts a card that is full the way it should be
+    interval: 1m
+    input_series:
+      - series: 'eagleeye_sd_free_bytes{device="normal"}' # 80 MB kept free
+        values: '84e6x30'
+      - series: 'eagleeye_sd_free_bytes{device="stuck"}'
+        values: '84e6x4 50e6x25'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 9m
+        exp_samples:
+          - labels: 'ALERTS{alertname="EagleEyeSdAlmostFull", alertstate="pending", device="stuck", severity="warning"}'
+            value: 1
+    alert_rule_test:
+      - {eval_time: 9m, alertname: EagleEyeSdAlmostFull, exp_alerts: []}
+      - eval_time: 10m
+        alertname: EagleEyeSdAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: warning, device: stuck}
+            exp_annotations:
+              summary: "stuck: the SD card is full"
+              description: 50MB free. Old clips are not being deleted to make room.
+
+  - name: EagleEyeWeakWifi needs a low average, not one bad reading
+    interval: 1m
+    input_series:
+      - series: 'eagleeye_wifi_rssi_dbm{device="weak"}'
+        values: '-85x30'
+      - series: 'eagleeye_wifi_rssi_dbm{device="one bad reading"}'
+        values: '-70x10 -95 -70x19'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 9m
+        exp_samples:
+          - labels: 'ALERTS{alertname="EagleEyeWeakWifi", alertstate="pending", device="weak", severity="warning"}'
+            value: 1
+    alert_rule_test:
+      - {eval_time: 9m, alertname: EagleEyeWeakWifi, exp_alerts: []}
+      - eval_time: 10m
+        alertname: EagleEyeWeakWifi
+        exp_alerts:
+          - exp_labels: {severity: warning, device: weak}
+            exp_annotations:
+              summary: weak has a weak Wi-Fi signal
+              description: -85 dBm on average. Expect gaps in the video.
+
+  - name: EagleEyeCaptureErrors counts errors per second and survives a restart of the counter
+    interval: 15s
+    input_series:
+      - series: 'eagleeye_camera_capture_errors_total{device="broken"}' # 4 a minute
+        values: '0+1x40 0+1x40' # the camera restarts at 10m
+      - series: 'eagleeye_camera_capture_errors_total{device="an old error"}'
+        values: '7x80'
+      - series: 'eagleeye_camera_capture_errors_total{device="one error"}' # 1 in 5 minutes is not enough
+        values: '0x20 1x60'
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 5m
+        exp_samples:
+          - labels: 'ALERTS{alertname="EagleEyeCaptureErrors", alertstate="pending", device="broken", severity="warning"}'
+            value: 1
+      - expr: ALERTS
+        eval_time: 15m # the restart did not interrupt it
+        exp_samples:
+          - labels: 'ALERTS{alertname="EagleEyeCaptureErrors", alertstate="firing", device="broken", severity="warning"}'
+            value: 1
+    alert_rule_test:
+      - {eval_time: 5m, alertname: EagleEyeCaptureErrors, exp_alerts: []}
+      - eval_time: 7m
+        alertname: EagleEyeCaptureErrors
+        exp_alerts:
+          - exp_labels: {severity: warning, device: broken}
+            exp_annotations:
+              summary: "broken: the camera sensor fails"
+              description: 66.67m failed captures per second. Check the ribbon cable.
+
+  - name: EagleEyeRebooted fires at once, says why, and is over after ten minutes
+    interval: 15s
+    input_series:
+      - series: 'eagleeye_uptime_seconds{instance="cam", device="eagleeye"}'
+        values: '1000+15x20 _x8 5+15x80' # back at 7m15s, after 2 minutes without an answer
+      - series: 'eagleeye_boot_info{instance="cam", device="eagleeye", reason="power_on"}'
+        values: '1x20 stale' # what Prometheus writes when a scrape fails
+      - series: 'eagleeye_boot_info{instance="cam", device="eagleeye", reason="brownout"}'
+        values: '_x29 1x79'
+      - series: 'eagleeye_uptime_seconds{instance="cam2", device="healthy"}'
+        values: '1000+15x110'
+      - series: 'eagleeye_boot_info{instance="cam2", device="healthy", reason="power_on"}'
+        values: '1x110'
+    alert_rule_test:
+      - {eval_time: 5m, alertname: EagleEyeRebooted, exp_alerts: []}
+      - eval_time: 7m30s
+        alertname: EagleEyeRebooted
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: cam, device: eagleeye, reason: brownout}
+            exp_annotations:
+              summary: eagleeye restarted
+              description: "Reason: brownout. Restarts in the last 10 minutes: 1."
+      - {eval_time: 18m, alertname: EagleEyeRebooted, exp_alerts: []}

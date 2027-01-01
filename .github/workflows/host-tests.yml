@@ -17,3 +17,10 @@ jobs:
         with:
           name: host-tests-junit
           path: test/host/build/report.xml
+
+  monitoring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Prometheus, Alertmanager and Grafana files
+        run: ./monitoring/tests/run.sh
