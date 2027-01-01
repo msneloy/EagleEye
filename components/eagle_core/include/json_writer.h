@@ -18,6 +18,8 @@ public:
 
   JsonWriter &string(const char *key, const char *value); // escaped; nullptr is null
   JsonWriter &integer(const char *key, int64_t value);
+  // A tenth of a unit: 97 is written as 9.7.
+  JsonWriter &tenths(const char *key, int64_t value);
   JsonWriter &boolean(const char *key, bool value);
   JsonWriter &null(const char *key);
   // value when present, null when not.

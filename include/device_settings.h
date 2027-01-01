@@ -19,6 +19,7 @@ struct device_settings_t
   uint8_t jpeg_quality = 12;
   uint8_t stream_fps = 10;
   bool lan_stream = false;
+  bool metrics = false; // /metrics on the console
   led_mode_t led_mode = led_mode_t::status;
   uint8_t led_brightness = 64;
 };

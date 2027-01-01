@@ -63,9 +63,10 @@ h2{margin:0;font-size:calc(17*var(--u));font-weight:600}
 .sp{flex:1}
 .grow{flex:1}
 /* controls */
-button,input,select{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--l2);border-radius:2px;padding:calc(5*var(--u)) calc(11*var(--u));min-width:0}
-button{cursor:pointer;background:#0d2316;white-space:nowrap}
+button,.btn,input,select{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--l2);border-radius:2px;padding:calc(5*var(--u)) calc(11*var(--u));min-width:0}
+button,.btn{cursor:pointer;background:#0d2316;white-space:nowrap}
 button:hover:not(:disabled){border-color:var(--ac)}
+.btn{text-decoration:none}.btn:hover{border-color:var(--ac)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:1px solid var(--ac);outline-offset:1px}
 button.pri{background:var(--ac);border-color:var(--ac);color:#02150a;font-weight:700}
@@ -155,6 +156,8 @@ figcaption b{font-weight:600}
 .set{display:grid;grid-template-columns:auto minmax(0,1fr) 3em;gap:calc(11*var(--u)) calc(14*var(--u));align-items:center}
 .set select{grid-column:2/-1}
 .set output{text-align:right}
+.set.two{grid-template-columns:auto minmax(0,1fr);margin-top:calc(11*var(--u))}
+#mq{margin-top:calc(16*var(--u));padding-top:calc(14*var(--u));border-top:1px solid var(--ln)}
 #wifi{margin-top:calc(16*var(--u));padding-top:calc(4*var(--u));border-top:1px solid var(--ln)}
 /* dialog and messages */
 dialog{max-width:min(calc(560*var(--u)),92vw);padding:calc(20*var(--u));color:var(--tx);background:#0a180f;border:1px solid var(--l2)}
@@ -240,7 +243,7 @@ dialog p{margin:0 0 calc(16*var(--u))}
     </div>
   </section>
   <section class="pnl grow">
-    <div class="tabs" role="tablist"><button role="tab" id="t-rec" aria-controls="rec">Recordings</button><button role="tab" id="t-net" aria-controls="net">Network</button><button role="tab" id="t-cfg" aria-controls="cfg">Settings</button><button role="tab" id="t-ota" aria-controls="ota">Firmware</button></div>
+    <div class="tabs" role="tablist"><button role="tab" id="t-rec" aria-controls="rec">Recordings</button><button role="tab" id="t-net" aria-controls="net">Network</button><button role="tab" id="t-mon" aria-controls="mon">Monitor</button><button role="tab" id="t-cfg" aria-controls="cfg">Settings</button><button role="tab" id="t-ota" aria-controls="ota">Firmware</button></div>
     <div class="tab" id="rec" role="tabpanel" aria-labelledby="t-rec">
       <div class="sd">
         <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="va" id="sdg" pathLength="100" cx="50" cy="50" r="44"/></svg><div><b id="sdp">—</b><span class="lb">full</span></div></div>
@@ -261,6 +264,25 @@ dialog p{margin:0 0 calc(16*var(--u))}
       <div id="urls"></div>
       <div class="row"><button id="newpw">New password</button></div>
       <ul id="who"></ul>
+    </div>
+    <div class="tab" id="mon" role="tabpanel" aria-labelledby="t-mon" hidden>
+      <label class="row" style="margin-top:0"><input type="checkbox" id="mx"> Prometheus metrics</label>
+      <div class="small mu" style="margin-top:calc(6*var(--u))">Health numbers at <span id="mxu"></span>, for a Prometheus server. It logs in like you do, and needs this camera's certificate to trust it.</div>
+      <div class="row"><a class="btn" href="/certificate.pem" download="eagleeye.pem">Download certificate</a></div>
+      <form id="mq" autocomplete="off">
+        <label class="row" style="margin-top:0"><input type="checkbox" id="qe"> MQTT, with Home Assistant discovery</label>
+        <div class="small" style="margin-top:calc(6*var(--u))" id="qs">—</div>
+        <div class="set two">
+          <label for="qu">Broker</label><input id="qu" placeholder="mqtt://192.168.1.5:1883" maxlength="95" spellcheck="false">
+          <label for="qn">User</label><input id="qn" maxlength="63" autocomplete="off">
+          <label for="qp">Password</label><input id="qp" type="password" maxlength="63" autocomplete="new-password">
+          <label for="qd">Device name</label><input id="qd" maxlength="31">
+          <label for="qi">Every … seconds</label><input id="qi" type="number">
+          <label for="qc">CA certificate</label><input id="qc" type="file" accept=".pem,.crt,.cer">
+        </div>
+        <div class="small mu" style="margin-top:calc(11*var(--u))">mqtt:// is not encrypted: the password crosses your network as it is. mqtts:// needs the broker's CA certificate.</div>
+        <div class="row"><span class="sp"></span><button class="pri">Apply</button></div>
+      </form>
     </div>
     <div class="tab" id="cfg" role="tabpanel" aria-labelledby="t-cfg" hidden>
       <div class="set">
@@ -379,7 +401,7 @@ function render(s){
   const cam=s.camera_ready,mine=s.clients.find(c=>c.kind==(playing?'playback':'console'));
   $('link').className='on';set('link','ONLINE');
   $('cam').className=cam?'on':'off';set('cam',cam?'READY':'OFFLINE');
-  $('recs').className=s.sd_recording?'on':s.sd_mounted?'wn':'off';set('recs',s.sd_recording?'RECORDING':s.sd_mounted?'IDLE':'NO CARD');
+  $('recs').className=s.sd_failing?'off':s.sd_recording?'on':s.sd_mounted?'wn':'off';set('recs',s.sd_failing?'CARD ERROR':s.sd_recording?'RECORDING':s.sd_mounted?'IDLE':'NO CARD');
   eye(cam,s.sd_recording);
   set('osm',playing?'PLAYBACK #'+playing:'LIVE');set('osr',s.sd_recording?'REC':'NOT RECORDING');$('osl').className='lamp'+(s.sd_recording?' rec':'');
   set('osf',(s.width?s.width+'×'+s.height:'')+(mine?' · '+(mine.fps_x10/10).toFixed(0)+' FPS':''));
@@ -397,7 +419,7 @@ function render(s){
   set('ps',bytes(s.psram_free)+' free, low '+bytes(s.psram_min));
   meter('psm',used(s.psram_free,s.psram_total),used(s.psram_min,s.psram_total));
   remember({t:Date.now(),gf:mine?mine.fps_x10/10:null,gl:mine&&!playing?mine.latency_ms:null,gs:cam?s.last_frame_bytes/1024:null});
-  const now=s.sd_current;set('cur',now?'#'+now+', '+s.sd_current_s+' of 60 s':'Not recording');meter('cum',now?s.sd_current_s/60*100:0);
+  const now=s.sd_current;set('cur',now?'#'+now+', '+s.sd_current_s+' of 60 s':s.sd_failing?'Recording fails: check the SD card':'Not recording');meter('cum',now?s.sd_current_s/60*100:0);
   set('cnt',s.sd_mounted?s.sd_clips.toLocaleString():null);set('old',s.sd_clips?when(s.sd_oldest_time):null);
   const full=s.sd_mounted&&s.sd_total?used(s.sd_free,s.sd_total):0;arc('sdg',full);
   set('sdp',!s.sd_mounted?null:full>0&&full<1?'<1%':Math.floor(full)+'%');
@@ -405,6 +427,7 @@ function render(s){
   const w=$('who');w.replaceChildren(...(s.clients.length?s.clients:[null]).map(c=>{const l=el('li');
     if(!c)l.append(el('span','mu','No stream clients'));
     else l.append(el('span','',c.ip+' · '+{lan:'NVR',console:'browser',playback:'clip'}[c.kind]),el('span','mu',(c.fps_x10/10).toFixed(1)+' fps · '+span(c.s)));return l}));
+  if(Q)mqState(s.mqtt,s.mqtt_error);
   if(s.sd_mounted&&s.sd_latest+':'+s.sd_clips!=lastClip){lastClip=s.sd_latest+':'+s.sd_clips;loadClips()}
   if(!s.sd_mounted&&lastClip!='none'){lastClip='none';$('clips').replaceChildren(el('li','note','No card. Insert a FAT32 card and restart, or use Format SD to set one up.'))}
 }
@@ -413,7 +436,7 @@ async function poll(){
   try{const s=await(await api('/stats')).json(),was=S;S=s;failures=0;render(s);
     if(s.clock==null||Math.abs(s.clock-Date.now()/1000)>5)api('/time',{epoch:Math.floor(Date.now()/1000)}).catch(()=>{});
     if(token!=s.stream_token||!was||was.camera_ready!=s.camera_ready){token=s.stream_token;if(!playing)live()}
-    if(!was||was.uptime_s>s.uptime_s){loadConfig();loadOta()}
+    if(!was||was.uptime_s>s.uptime_s){loadConfig();loadMqtt();loadOta()}
   }catch(e){if(++failures>1){$('link').className='off';set('link','LOST');eye(false)}}
   finally{busy=false}}
 
@@ -426,7 +449,7 @@ async function loadClips(older){
     for(const c of r.clips){const l=el('li'),b=el('button');b.dataset.n=c.seq;b.onclick=()=>play(c.seq);
       b.append(el('span','','#'+c.seq),el('span','',when(c.time)),el('span','mu',bytes(c.bytes)));l.append(b);list.append(l);clipBefore=c.seq}
     $('more').hidden=!r.more;mark()
-  }catch(e){say('Could not list clips: '+e.message,1)}}
+  }catch(e){say('Could not list clips: '+e.message,1);const n=$('clips').querySelector('.note');if(n)n.textContent='Could not list the clips'}}
 $('reload').onclick=()=>loadClips();$('more').onclick=()=>loadClips(1);
 $('format').onclick=async()=>{if(!await ask('Format the SD card? This erases every recording and every other file on it. It cannot be undone.','Erase card'))return;
   $('format').disabled=true;say('Formatting…');
@@ -440,7 +463,7 @@ function applyConfig(c){C=c;
   Object.assign($('sq'),{min:c.quality_min,max:c.quality_max});$('sq').value=flip(c.quality);
   Object.assign($('sf'),{min:c.fps_min,max:c.fps_max});$('sf').value=c.fps;
   $('sl').value=c.led;$('sb').value=c.led_level;outs();
-  $('lan').checked=c.lan;set('port',c.lan_port);
+  $('lan').checked=c.lan;$('mx').checked=c.metrics;set('mxu','https://'+location.host+'/metrics');set('port',c.lan_port);
   const host=(S&&S.wifi_ip||location.hostname)+':'+c.lan_port,url=(p,path)=>'http://'+c.stream_user+':'+p+'@'+host+path,
     rows=[['Stream',p=>url(p,'/stream')],['Snapshot',p=>url(p,'/snapshot.jpg')],['go2rtc source for Frigate',p=>'ffmpeg:'+url(p,'/stream')+'#input=eagleeye#video=h264']];
   $('urls').replaceChildren(...rows.map(([name,f])=>{const d=el('div','url'),b=el('button','','Copy');b.setAttribute('aria-label','Copy '+name);b.onclick=()=>copy(f(c.stream_password));
@@ -455,7 +478,24 @@ $('save').onclick=()=>change({resolution:$('sr').value,quality:flip($('sq').valu
 $('lan').onchange=async()=>{const on=$('lan').checked;
   if(on&&!await ask('Open the LAN stream? Pictures and the stream password then cross your network unencrypted. The console itself stays on HTTPS.','Open port')){$('lan').checked=false;return}
   change({lan:on?1:0},on?'LAN stream open':'LAN stream closed')};
+$('mx').onchange=()=>{const on=$('mx').checked;change({metrics:on?1:0},on?'Prometheus metrics on':'Prometheus metrics off')};
 $('newpw').onclick=async()=>{if(await ask('Create a new stream password? Your NVR stops receiving pictures until you give it the new address.','New password'))change({new_password:1},'New stream password set')};
+/* MQTT. What is typed here stays until it is applied; only the state line follows the camera. */
+let Q=null;
+const mqState=(state,error)=>{const e=$('qs');e.className='small '+(state=='online'?'on':error?'wn':'mu');
+  e.textContent={off:'Off',connecting:'Connecting',online:'Connected to the broker'}[state]+(error&&state!='off'?'. '+error+'.':'')};
+function applyMqtt(q){Q=q;$('qe').checked=q.enabled;$('qu').value=q.url;$('qn').value=q.user;$('qd').value=q.name;$('qi').value=q.interval;
+  Object.assign($('qi'),{min:q.interval_min,max:q.interval_max});
+  $('qp').value='';$('qp').placeholder=q.password_set?'Saved; type to replace it':'None';
+  $('qc').value='';$('qc').title=q.ca_set?'One is saved; choose a file to replace it':'None saved';mqState(q.state,q.error)}
+async function loadMqtt(){try{applyMqtt(await(await api('/mqtt')).json())}catch(e){say('Could not read the MQTT settings: '+e.message,1)}}
+$('mq').onsubmit=async e=>{e.preventDefault();const on=$('qe').checked,b=e.submitter,f=$('qc').files[0];
+  const form={enabled:on?1:0,url:$('qu').value.trim(),user:$('qn').value,name:$('qd').value.trim(),interval:$('qi').value};
+  if($('qp').value)form.password=$('qp').value;
+  b.disabled=true;
+  try{if(f)form.ca=await f.text();applyMqtt(await(await api('/mqtt',form,25000)).json());say(on?'MQTT settings applied':'MQTT is off')}
+  catch(x){say('Not saved: '+x.message,1)}
+  b.disabled=false};
 $('wifi').onsubmit=async e=>{e.preventDefault();const ssid=$('ssid').value,password=$('pass').value;
   if(!ssid||password.length<8){say('Enter the network name and a password of at least 8 characters',1);return}
   if(!await ask('Save these Wi-Fi details and restart? The console login becomes the new Wi-Fi password, and the certificate is replaced.','Save and restart'))return;

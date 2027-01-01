@@ -63,6 +63,8 @@ def pytest_addoption(parser):
     group = parser.getgroup("eagleeye", "EagleEye hardware-in-the-loop")
     group.addoption("--host", default=os.environ.get("EAGLEEYE_HOST", "eagleeye-cam"),
                     help="address of the board (default: %(default)s)")
+    group.addoption("--broker", help="address of an MQTT broker that the board can reach, for the MQTT tests")
+    group.addoption("--firmware", help="firmware.bin to install for the test that restarts the board")
 
 
 @pytest.fixture(scope="session")

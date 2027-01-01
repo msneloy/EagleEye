@@ -53,6 +53,11 @@ std::atomic<bool> recording{false};
 std::atomic<uint64_t> total_bytes{0};
 std::atomic<uint64_t> free_bytes{0};
 std::atomic<uint32_t> clip_count{0};
+std::atomic<uint32_t> clips_recorded{0};
+std::atomic<uint32_t> clips_deleted{0};
+std::atomic<uint32_t> encrypt_failures{0};
+std::atomic<uint32_t> write_failures{0};
+std::atomic<bool> failing{false};
 std::atomic<uint32_t> write_bytes_per_second{0};
 std::atomic<uint32_t> latest_sequence{0};
 std::atomic<uint32_t> oldest_sequence{0};
@@ -87,6 +92,13 @@ struct work_t
   int64_t longest_write_us = 0;
 };
 
+// Counts a failure of the recorder. It counts as failing until a clip is saved.
+void failed(std::atomic<uint32_t> &counter)
+{
+  counter.fetch_add(1);
+  failing.store(true);
+}
+
 // `sealed` needs room for FRAME_HEADER_SIZE + length bytes.
 bool encrypt_and_write_frame(int file, psa_key_id_t key, const clip_header_t &header, uint32_t index,
                              const uint8_t *data, size_t length, uint8_t *sealed, work_t &work)
@@ -94,12 +106,16 @@ bool encrypt_and_write_frame(int file, psa_key_id_t key, const clip_header_t &he
   frame_header_t frame;
   const int64_t started_us = esp_timer_get_time();
   if (!clip_crypto_seal(key, header, index, data, static_cast<uint32_t>(length), sealed + FRAME_HEADER_SIZE, frame))
+  {
+    failed(encrypt_failures);
     return false;
+  }
   const int64_t sealed_us = esp_timer_get_time();
   uint8_t bytes[FRAME_HEADER_SIZE];
   clip_encode_frame_header(frame, bytes);
   memcpy(sealed, bytes, sizeof(bytes));
   const bool okay = write_all(file, sealed, FRAME_HEADER_SIZE + length);
+  if (!okay) failed(write_failures);
   const int64_t write_us = esp_timer_get_time() - sealed_us;
   work.encrypt_us += sealed_us - started_us;
   work.write_us += write_us;
@@ -136,7 +152,8 @@ int64_t clip_time(fat_time_t fat)
   return time < EARLIEST_CLOCK ? 0 : time;
 }
 
-// Calls visit(sequence, info) for each finished clip. Uses FatFs directly: its
+// Calls visit(sequence, info) for each finished clip, and returns false if the
+// card could not be read: then some clips may be missing. Uses FatFs directly: its
 // directory entries already hold size and time, where stat() would search the
 // whole directory again for every clip.
 template <typename Visitor> bool for_each_clip(Visitor visit)
@@ -146,15 +163,17 @@ template <typename Visitor> bool for_each_clip(Visitor visit)
   FF_DIR directory;
   if (f_opendir(&directory, path) != FR_OK) return false;
   FILINFO info;
-  while (f_readdir(&directory, &info) == FR_OK && info.fname[0] != '\0')
+  FRESULT result;
+  while ((result = f_readdir(&directory, &info)) == FR_OK && info.fname[0] != '\0')
   {
     uint32_t sequence = 0;
     if (clip_parse_name(info.fname, sequence)) visit(sequence, info);
   }
   f_closedir(&directory);
-  return true;
+  return result == FR_OK;
 }
 
+// Keeps the last index when the card cannot be read: no answer is not an empty card.
 bool refresh_clip_index()
 {
   clip_index_t index;
@@ -164,12 +183,13 @@ bool refresh_clip_index()
     if (sequence == index.oldest) oldest = {info.fdate, info.ftime};
     if (sequence == index.latest) latest = {info.fdate, info.ftime};
   });
+  if (!listed) return false;
   clip_count.store(index.count);
   oldest_sequence.store(index.oldest);
   oldest_time.store(index.count == 0 ? 0 : clip_time(oldest));
   latest_sequence.store(index.latest);
   latest_time.store(index.count == 0 ? 0 : clip_time(latest));
-  return listed;
+  return true;
 }
 
 clip_index_t current_index() { return {clip_count.load(), oldest_sequence.load(), latest_sequence.load()}; }
@@ -199,6 +219,7 @@ public:
     const int64_t started_us = esp_timer_get_time();
     const bool removed = clip_path(sequence, true, path) && unlink(path) == 0;
     const int64_t removed_us = esp_timer_get_time();
+    if (removed) clips_deleted.fetch_add(1);
     if (!refresh_clip_index() || !removed) return false;
     ESP_LOGI(TAG, "Removed oldest clip %s to free card space (%lu ms, %lu ms to list the rest)", path,
              static_cast<unsigned long>((removed_us - started_us) / 1000),
@@ -239,7 +260,11 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
   char final_path[64];
   if (!clip_path(sequence, false, temporary_path) || !clip_path(sequence, true, final_path)) return false;
   const int file = open(temporary_path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-  if (file < 0) return false;
+  if (file < 0)
+  {
+    failed(write_failures);
+    return false;
+  }
 
   clip_header_t header = {{}, width, height, RECORD_FPS};
   esp_fill_random(header.nonce_prefix, sizeof(header.nonce_prefix));
@@ -248,6 +273,7 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
       heap_caps_malloc(FRAME_HEADER_SIZE + MAX_JPEG_SIZE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (key == 0 || sealed == nullptr || !write_clip_header(file, header))
   {
+    failed(key == 0 ? encrypt_failures : write_failures);
     heap_caps_free(sealed);
     if (key != 0) psa_destroy_key(key);
     close(file);
@@ -279,9 +305,14 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
     {
       if (frames == 0) first_us = frame->captured_us;
       slot = clip_frame_slot(frame->captured_us - first_us, RECORD_FPS, slot);
-      okay = frame->length <= MAX_JPEG_SIZE &&
-             encrypt_and_write_frame(file, key, header, static_cast<uint32_t>(slot), frame->data, frame->length,
-                                     sealed, work);
+      if (frame->length <= MAX_JPEG_SIZE)
+        okay = encrypt_and_write_frame(file, key, header, static_cast<uint32_t>(slot), frame->data, frame->length,
+                                       sealed, work);
+      else
+      {
+        failed(write_failures);
+        okay = false;
+      }
       written += frame->length;
       if (okay) current_frames.store(++frames);
     }
@@ -303,12 +334,19 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
         free_bytes.store(available);
         total_bytes.store(capacity);
       }
-      if (available < keep_free_bytes.load() && !make_room()) { okay = false; break; }
+      if (available < keep_free_bytes.load() && !make_room())
+      {
+        failed(write_failures);
+        okay = false;
+        break;
+      }
     }
   }
 
   current_sequence.store(0);
-  okay = close(file) == 0 && okay; // also writes what FatFs still holds
+  const bool closed = close(file) == 0; // also writes what FatFs still holds
+  if (!closed) failed(write_failures);
+  okay = closed && okay;
   heap_caps_free(sealed);
   psa_destroy_key(key);
   if (!okay || frames == 0)
@@ -318,10 +356,12 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
   }
   if (rename(temporary_path, final_path) != 0)
   {
+    failed(write_failures);
     unlink(temporary_path);
     return false;
   }
-  refresh_clip_index();
+  if (refresh_clip_index()) failing.store(false);
+  else failed(write_failures);
   uint64_t available = 0;
   uint64_t capacity = 0;
   if (storage_space(available, capacity))
@@ -329,6 +369,7 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
     free_bytes.store(available);
     total_bytes.store(capacity);
   }
+  clips_recorded.fetch_add(1);
   ESP_LOGI(TAG, "Saved %s (%lu frames; each %lu ms to encrypt, %lu ms to write, longest write %lu ms)", final_path,
            static_cast<unsigned long>(frames), static_cast<unsigned long>(work.encrypt_us / 1000 / frames),
            static_cast<unsigned long>(work.write_us / 1000 / frames),
@@ -338,8 +379,8 @@ bool record_clip(uint32_t sequence, uint16_t width, uint16_t height, uint32_t &l
 
 void recording_task(void *)
 {
-  refresh_clip_index();
-  uint32_t sequence = clip_next_sequence(current_index());
+  bool listed = false;
+  uint32_t sequence = 0;
   uint32_t last_hub_sequence = 0;
   while (true)
   {
@@ -347,6 +388,20 @@ void recording_task(void *)
     {
       recording.store(false);
       vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (!listed)
+    {
+      // Without the list, numbering would start again at 1, and those clips would
+      // count as the oldest and be the first to be deleted.
+      listed = refresh_clip_index();
+      if (!listed)
+      {
+        failed(write_failures);
+        ESP_LOGE(TAG, "Cannot list the clips on the SD card; retrying after 5 seconds");
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        continue;
+      }
+      sequence = clip_next_sequence(current_index());
     }
     if (sequence == 0 || sequence > MAX_CLIP_SEQUENCE)
     {
@@ -365,6 +420,7 @@ void recording_task(void *)
     if (!make_room())
     {
       recording.store(false);
+      failed(write_failures);
       ESP_LOGE(TAG, "No free SD space and no old recording can be removed");
       vTaskDelay(pdMS_TO_TICKS(5000));
       continue;
@@ -509,7 +565,7 @@ esp_err_t sd_recording_format()
       ESP_LOGE(TAG, "Formatted card but could not recreate recordings directory");
       result = ESP_FAIL;
     }
-    refresh_clip_index();
+    if (refresh_clip_index()) failing.store(false);
     uint64_t available = 0;
     uint64_t capacity = 0;
     if (storage_space(available, capacity))
@@ -623,18 +679,17 @@ bool sd_recording_has_clip(uint32_t sequence)
   return clip_path(sequence, true, path) && stat(path, &info) == 0;
 }
 
-size_t sd_recording_list(uint32_t before, sd_clip_t *clips, size_t capacity)
+bool sd_recording_list(uint32_t before, sd_clip_t *clips, size_t capacity, size_t &count)
 {
-  if (!mounted.load() || clips == nullptr || capacity == 0) return 0;
-  size_t count = 0;
+  count = 0;
+  if (!mounted.load() || clips == nullptr || capacity == 0) return true;
   // Insertion into a short, sorted list: the directory is in no useful order.
-  for_each_clip([&](uint32_t sequence, const FILINFO &info) {
+  return for_each_clip([&](uint32_t sequence, const FILINFO &info) {
     if (sequence >= before || (count == capacity && sequence < clips[count - 1].sequence)) return;
     size_t position = count < capacity ? count++ : capacity - 1;
     for (; position > 0 && clips[position - 1].sequence < sequence; --position) clips[position] = clips[position - 1];
     clips[position] = {sequence, static_cast<uint32_t>(info.fsize), clip_time({info.fdate, info.ftime})};
   });
-  return count;
 }
 
 sd_recording_status_t sd_recording_get_status()
@@ -642,6 +697,7 @@ sd_recording_status_t sd_recording_get_status()
   sd_recording_status_t status = {};
   status.mounted = mounted.load();
   status.recording = recording.load();
+  status.failing = failing.load();
   if (card != nullptr)
   {
     snprintf(status.model, sizeof(status.model), "%.8s", card->cid.name);
@@ -659,6 +715,10 @@ sd_recording_status_t sd_recording_get_status()
   status.oldest_sequence = oldest_sequence.load();
   status.latest_time = latest_time.load();
   status.oldest_time = oldest_time.load();
+  status.clips_recorded = clips_recorded.load();
+  status.clips_deleted = clips_deleted.load();
+  status.encrypt_failures = encrypt_failures.load();
+  status.write_failures = write_failures.load();
   status.current_sequence = current_sequence.load();
   if (status.current_sequence != 0)
   {

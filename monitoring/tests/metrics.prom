@@ -1,0 +1,76 @@
+# HELP eagleeye_build_info Firmware that is running. Always 1; the labels carry the information.
+# TYPE eagleeye_build_info gauge
+eagleeye_build_info{version="dd03560",partition="ota_0"} 1
+# HELP eagleeye_boot_info Why the chip last started. Always 1.
+# TYPE eagleeye_boot_info gauge
+eagleeye_boot_info{reason="software"} 1
+# HELP eagleeye_ota_info State of the running firmware's update slot. Always 1.
+# TYPE eagleeye_ota_info gauge
+eagleeye_ota_info{state="valid"} 1
+# HELP eagleeye_uptime_seconds Time since the chip started.
+# TYPE eagleeye_uptime_seconds gauge
+eagleeye_uptime_seconds 513.523280
+# HELP eagleeye_cpu_idle_seconds_total Time each core had nothing to do. Its load is 1 - rate().
+# TYPE eagleeye_cpu_idle_seconds_total counter
+eagleeye_cpu_idle_seconds_total{core="0"} 142.754945
+eagleeye_cpu_idle_seconds_total{core="1"} 189.844952
+# HELP eagleeye_chip_temperature_celsius Chip temperature, uncalibrated: useful as a trend only.
+# TYPE eagleeye_chip_temperature_celsius gauge
+eagleeye_chip_temperature_celsius 62
+# HELP eagleeye_wifi_rssi_dbm Wi-Fi signal strength.
+# TYPE eagleeye_wifi_rssi_dbm gauge
+eagleeye_wifi_rssi_dbm -47
+# HELP eagleeye_wifi_reconnects_total Times Wi-Fi came back after it was lost.
+# TYPE eagleeye_wifi_reconnects_total counter
+eagleeye_wifi_reconnects_total 0
+# HELP eagleeye_heap_free_bytes Free internal RAM.
+# TYPE eagleeye_heap_free_bytes gauge
+eagleeye_heap_free_bytes 91903
+# HELP eagleeye_heap_largest_free_block_bytes Largest piece of internal RAM that can be allocated.
+# TYPE eagleeye_heap_largest_free_block_bytes gauge
+eagleeye_heap_largest_free_block_bytes 47104
+# HELP eagleeye_heap_min_free_bytes Least internal RAM that was ever free since the start.
+# TYPE eagleeye_heap_min_free_bytes gauge
+eagleeye_heap_min_free_bytes 49528
+# HELP eagleeye_psram_free_bytes Free external RAM.
+# TYPE eagleeye_psram_free_bytes gauge
+eagleeye_psram_free_bytes 3437848
+# HELP eagleeye_camera_ready 1 while the camera sensor works.
+# TYPE eagleeye_camera_ready gauge
+eagleeye_camera_ready 1
+# HELP eagleeye_camera_frame_rate Pictures per second over the last few seconds.
+# TYPE eagleeye_camera_frame_rate gauge
+eagleeye_camera_frame_rate 14.9
+# HELP eagleeye_camera_frames_captured_total Pictures taken.
+# TYPE eagleeye_camera_frames_captured_total counter
+eagleeye_camera_frames_captured_total 7541
+# HELP eagleeye_camera_frames_dropped_total Pictures discarded because every buffer was in use.
+# TYPE eagleeye_camera_frames_dropped_total counter
+eagleeye_camera_frames_dropped_total 0
+# HELP eagleeye_camera_capture_errors_total Times the camera did not deliver a picture.
+# TYPE eagleeye_camera_capture_errors_total counter
+eagleeye_camera_capture_errors_total 0
+# HELP eagleeye_stream_clients Video streams being sent.
+# TYPE eagleeye_stream_clients gauge
+eagleeye_stream_clients{kind="console"} 0
+eagleeye_stream_clients{kind="lan"} 0
+eagleeye_stream_clients{kind="playback"} 0
+# HELP eagleeye_sd_mounted 1 while an SD card is in use.
+# TYPE eagleeye_sd_mounted gauge
+eagleeye_sd_mounted 1
+# HELP eagleeye_sd_size_bytes Size of the SD card.
+# TYPE eagleeye_sd_size_bytes gauge
+eagleeye_sd_size_bytes 7738851328
+# HELP eagleeye_sd_free_bytes Free space on the SD card.
+# TYPE eagleeye_sd_free_bytes gauge
+eagleeye_sd_free_bytes 4056383488
+# HELP eagleeye_clips_recorded_total Clips saved on the SD card.
+# TYPE eagleeye_clips_recorded_total counter
+eagleeye_clips_recorded_total 8
+# HELP eagleeye_clips_deleted_total Oldest clips deleted to make room for new ones.
+# TYPE eagleeye_clips_deleted_total counter
+eagleeye_clips_deleted_total 0
+# HELP eagleeye_recording_failures_total Pictures or clips that could not be stored.
+# TYPE eagleeye_recording_failures_total counter
+eagleeye_recording_failures_total{stage="encrypt"} 0
+eagleeye_recording_failures_total{stage="write"} 0

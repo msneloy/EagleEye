@@ -1,0 +1,19 @@
+# Prometheus decides what is wrong; this decides who hears about it, and how often.
+route:
+  receiver: desktop
+  group_by: [device]   # one message per camera, however many alerts it has
+  group_wait: 10s      # let related alerts arrive before the first message
+  group_interval: 1m   # at least this long until a message about a changed group
+  repeat_interval: 4h  # remind me if it is still broken
+
+inhibit_rules:
+  # Nobody needs to hear that an unplugged camera also has weak Wi-Fi.
+  - source_matchers: [alertname="EagleEyeDown"]
+    target_matchers: [alertname!="EagleEyeDown"]
+    equal: [device]
+
+receivers:
+  - name: desktop
+    webhook_configs:
+      - url: http://127.0.0.1:9095/alerts  # notify/notify.py
+        send_resolved: true

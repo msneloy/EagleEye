@@ -1,0 +1,89 @@
+# Alert rules. Tests: ../tests/eagleeye_test.yml
+#
+# An alert whose expression returns something is "pending" until it has done so
+# at every evaluation for the time in `for:`. Then it is "firing", and only then
+# does Alertmanager hear of it.
+groups:
+  - name: eagleeye
+    rules:
+      - alert: EagleEyeDown
+        # Prometheus writes `up` itself: 1 if the last scrape worked. Four failed
+        # scrapes in a row; one or two happen when Wi-Fi drops for a moment.
+        expr: up{job="eagleeye"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.device }} does not answer"
+          description: "No metrics from {{ $labels.instance }} for over a minute. It may be without power or Wi-Fi."
+
+      - alert: EagleEyeLowHeap
+        # Under load the firmware keeps well above this. The largest block
+        # matters as much as the total: a task needs its stack in one piece.
+        expr: eagleeye_heap_free_bytes < 25000 or eagleeye_heap_largest_free_block_bytes < 12000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }} is low on memory"
+          description: "{{ $value | humanize1024 }}B of internal RAM left for 5 minutes. A leak ends in a restart."
+
+      - alert: EagleEyeSdAlmostFull
+        # A card that is nearly full is normal: the recorder fills it and deletes
+        # the oldest clips so that 80 MB stay free. Less than 60 MB for this long
+        # means that the deleting no longer works, and recording is about to stop.
+        expr: eagleeye_sd_free_bytes < 60e6
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }}: the SD card is full"
+          description: "{{ $value | humanize }}B free. Old clips are not being deleted to make room."
+
+      - alert: EagleEyeNotRecording
+        # A clip is saved every minute, so none for 10 minutes means that recording
+        # has stopped, whatever the reason. The camera itself may look healthy.
+        # The second part leaves out a camera that had no card all day.
+        expr: >
+          increase(eagleeye_clips_recorded_total[5m]) == 0
+          and max_over_time(eagleeye_sd_mounted[1d]) == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.device }} is not recording"
+          description: "No clip was saved for 10 minutes. Check the SD card and the camera's log."
+
+      - alert: EagleEyeWeakWifi
+        # The average, so that one bad reading does not restart the 10 minutes.
+        expr: avg_over_time(eagleeye_wifi_rssi_dbm[5m]) < -80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }} has a weak Wi-Fi signal"
+          description: "{{ $value | humanize }} dBm on average. Expect gaps in the video."
+
+      - alert: EagleEyeCaptureErrors
+        # Each error is a picture the camera did not deliver within its timeout.
+        # More than about one a minute.
+        expr: rate(eagleeye_camera_capture_errors_total[5m]) > 0.02
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }}: the camera sensor fails"
+          description: "{{ $value | humanize }} failed captures per second. Check the ribbon cable."
+
+      - alert: EagleEyeRebooted
+        # Uptime went back to the start within the last 10 minutes. This is over
+        # by itself when the 10 minutes are, so it needs no `for:`. The
+        # multiplication by boot_info, which is always 1, adds the reason.
+        expr: >
+          (resets(eagleeye_uptime_seconds[10m]) > 0)
+          * on (instance, device) group_left (reason) eagleeye_boot_info
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.device }} restarted"
+          description: "Reason: {{ $labels.reason }}. Restarts in the last 10 minutes: {{ $value }}."

@@ -2,8 +2,10 @@
 #include "device_settings.h"
 #include "flash_led.h"
 #include "frame_hub.h"
+#include "health.h"
 #include "sd_recording.h"
 #include "ml_service.h"
+#include "mqtt_service.h"
 #include "update_trial.h"
 #include "cred.h"
 #include "wifi_service.h"
@@ -46,6 +48,7 @@ void finish_update_trial(bool console_started)
       {
         const esp_err_t result = esp_ota_mark_app_valid_cancel_rollback();
         frame_hub_resume();
+        health_refresh_ota_state();
         if (result == ESP_OK)
         {
           ESP_LOGI(TAG, "New firmware works and is confirmed");
@@ -77,6 +80,7 @@ extern "C" __attribute__((weak)) void app_main()
   }
   ESP_ERROR_CHECK(result);
 
+  health_refresh_ota_state();
   ESP_ERROR_CHECK(device_settings_load());
   ESP_ERROR_CHECK(flash_led_start());
 
@@ -101,6 +105,9 @@ extern "C" __attribute__((weak)) void app_main()
     ESP_LOGE(TAG, "HTTPS console did not start: %s; device will remain on Wi-Fi for diagnosis",
              esp_err_to_name(result));
   }
+
+  const esp_err_t mqtt_result = mqtt_service_start();
+  if (mqtt_result != ESP_OK) ESP_LOGW(TAG, "MQTT did not start: %s", esp_err_to_name(mqtt_result));
 
   finish_update_trial(result == ESP_OK);
 }

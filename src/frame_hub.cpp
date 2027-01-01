@@ -24,6 +24,7 @@
 namespace
 {
 constexpr char TAG[] = "frame_hub";
+constexpr int64_t RATE_WINDOW_US = 5000000;
 // Recorder + 2 console viewers + 2 LAN viewers can each hold one, one is the
 // latest, and one is being filled.
 constexpr size_t SLOT_COUNT = 7;
@@ -55,6 +56,8 @@ std::atomic<uint32_t> captured{0};
 std::atomic<uint32_t> errors{0};
 std::atomic<uint32_t> dropped{0};
 std::atomic<uint32_t> interval_ms{0};
+std::atomic<uint32_t> fps_x10{0};
+std::atomic<int64_t> last_picture_us{0};
 std::atomic<uint32_t> last_bytes{0};
 std::atomic<uint32_t> dimensions{0};
 
@@ -163,6 +166,8 @@ void capture_task(void *)
 
     FramePacer pacer(capture_rate());
     int64_t previous_us = 0;
+    int64_t window_us = 0;
+    uint32_t window_pictures = 0;
     while (!settings_changed.load() && !suspended.load())
     {
       camera_fb_t *picture = camera_service_get_frame();
@@ -178,6 +183,14 @@ void capture_task(void *)
         publish(*picture, now);
         if (previous_us != 0) interval_ms.store(static_cast<uint32_t>((now - previous_us) / 1000));
         previous_us = now;
+        last_picture_us.store(now);
+        if (window_us == 0) window_us = now;
+        else if (++window_pictures; now - window_us >= RATE_WINDOW_US)
+        {
+          fps_x10.store(static_cast<uint32_t>(window_pictures * 10000000LL / (now - window_us)));
+          window_us = now;
+          window_pictures = 0;
+        }
       }
       camera_service_return_frame(picture);
     }
@@ -257,6 +270,8 @@ void frame_hub_resume()
 frame_hub_status_t frame_hub_get_status()
 {
   const uint32_t size = dimensions.load();
-  return {captured.load(), errors.load(), dropped.load(), interval_ms.load(), last_bytes.load(),
+  const bool stopped = esp_timer_get_time() - last_picture_us.load() > RATE_WINDOW_US;
+  return {captured.load(), errors.load(), dropped.load(), interval_ms.load(), stopped ? 0 : fps_x10.load(),
+          last_bytes.load(),
           static_cast<uint16_t>(size >> 16), static_cast<uint16_t>(size & 0xffff)};
 }

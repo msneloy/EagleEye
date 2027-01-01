@@ -13,12 +13,14 @@
 #include "dashboard_html.h"
 #include "device_settings.h"
 #include "frame_hub.h"
+#include "health.h"
 #include "http_common.h"
 #include "http_request.h"
 #include "https_server.h"
 #include "json_writer.h"
 #include "lan_stream.h"
 #include "mjpeg_stream.h"
+#include "mqtt_service.h"
 #include "net_logging.h"
 #include "sd_recording.h"
 #include "tls_identity.h"
@@ -39,16 +41,13 @@
 #include "lwip/ip4_addr.h"
 #include "lwip/sockets.h"
 
-// The original ESP32 exposes this ROM read, but ESP-IDF has no supported
-// temperature-sensor driver for this target. Its result is a rough die trend.
-extern "C" uint8_t temprature_sens_read(void);
-
 namespace
 {
 constexpr char TAG[] = "httpd";
 constexpr char CONSOLE_USER[] = "admin";
-constexpr size_t MAX_TASKS_FOR_STATS = 32;
 constexpr size_t STATS_CAPACITY = 3072;
+constexpr size_t METRICS_CAPACITY = 8192;
+constexpr size_t MQTT_FORM_CAPACITY = 8192; // a CA certificate, percent-encoded, plus the rest
 constexpr size_t CLIP_PAGE = 24;
 constexpr size_t LOG_CAPACITY = 8192;
 constexpr time_t UPLOAD_STALL_S = 20;
@@ -153,45 +152,6 @@ esp_err_t index_handler(httpd_req_t *request)
   return httpd_resp_send(request, reinterpret_cast<const char *>(DASHBOARD_HTML_GZ), sizeof(DASHBOARD_HTML_GZ));
 }
 
-struct cpu_load_t
-{
-  bool valid;
-  uint32_t core[configNUMBER_OF_CORES];
-};
-
-// Busy share of each core since the previous call.
-cpu_load_t measure_cpu()
-{
-  cpu_load_t load = {};
-#if CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS
-  static configRUN_TIME_COUNTER_TYPE previous_total = 0;
-  static configRUN_TIME_COUNTER_TYPE previous_idle[configNUMBER_OF_CORES] = {};
-  static bool have_sample = false;
-  static TaskStatus_t tasks[MAX_TASKS_FOR_STATS]; // only the server task gets here
-  configRUN_TIME_COUNTER_TYPE total = 0;
-  const UBaseType_t count = uxTaskGetSystemState(tasks, MAX_TASKS_FOR_STATS, &total);
-  if (count == 0) return load;
-  const configRUN_TIME_COUNTER_TYPE elapsed = total - previous_total;
-  for (size_t core = 0; core < configNUMBER_OF_CORES; ++core)
-  {
-    configRUN_TIME_COUNTER_TYPE idle = 0;
-    for (UBaseType_t i = 0; i < count; ++i)
-    {
-      const char *name = tasks[i].pcTaskName;
-      if (strncmp(name, "IDLE", 4) == 0 && name[4] == static_cast<char>('0' + core)) idle = tasks[i].ulRunTimeCounter;
-    }
-    const uint64_t idle_elapsed = static_cast<uint64_t>(idle - previous_idle[core]);
-    if (elapsed > 0 && idle_elapsed < elapsed)
-      load.core[core] = static_cast<uint32_t>((elapsed - idle_elapsed) * 100U / elapsed);
-    previous_idle[core] = idle;
-  }
-  load.valid = have_sample && elapsed > 0;
-  previous_total = total;
-  have_sample = true;
-#endif
-  return load;
-}
-
 void write_camera(JsonWriter &json)
 {
   const bool ready = camera_service_is_ready();
@@ -242,6 +202,7 @@ void write_storage(JsonWriter &json)
   const sd_recording_status_t sd = sd_recording_get_status();
   json.boolean("sd_mounted", sd.mounted)
       .boolean("sd_recording", sd.recording)
+      .boolean("sd_failing", sd.failing)
       .integer("sd_total", static_cast<int64_t>(sd.total_bytes))
       .integer("sd_free", static_cast<int64_t>(sd.free_bytes))
       .integer("sd_clips", sd.clips)
@@ -284,10 +245,9 @@ esp_err_t stats_handler(httpd_req_t *request)
   if (!authorize(request)) return ESP_OK;
   heap_text text = allocate_text(STATS_CAPACITY);
   if (text == nullptr) return httpd_resp_send_500(request);
-  const cpu_load_t cpu = measure_cpu();
-  uint32_t cpu_sum = 0;
-  for (const uint32_t core : cpu.core) cpu_sum += core;
-  const int32_t temperature_f = temprature_sens_read();
+  static CpuSampler sampler; // only the server task gets here
+  uint32_t cpu[device_health_t::CORES];
+  const bool cpu_known = sampler.sample(cpu);
   uint32_t flash_size = 0;
   const bool flash_known = esp_flash_get_size(nullptr, &flash_size) == ESP_OK;
   const time_t now = time(nullptr);
@@ -298,18 +258,44 @@ esp_err_t stats_handler(httpd_req_t *request)
       .string("version", esp_app_get_description()->version)
       .string("partition", esp_ota_get_running_partition()->label)
       .optional("clock", now >= EARLIEST_CLOCK, now)
-      .optional("cpu_percent", cpu.valid, cpu_sum / configNUMBER_OF_CORES)
-      .optional("cpu_core0_percent", cpu.valid, cpu.core[0])
-      .optional("cpu_core1_percent", cpu.valid && configNUMBER_OF_CORES > 1, cpu.core[configNUMBER_OF_CORES - 1])
-      .integer("temp_c", ((temperature_f - 32) * 5 + 4) / 9)
+      .optional("cpu_percent", cpu_known, (cpu[0] + cpu[1]) / 2)
+      .optional("cpu_core0_percent", cpu_known, cpu[0])
+      .optional("cpu_core1_percent", cpu_known, cpu[1])
+      .integer("temp_c", health_chip_temperature())
       .optional("flash_size", flash_known, flash_size);
   write_network(json);
   write_camera(json);
   write_memory(json);
   write_storage(json);
   write_streams(json);
+  json.string("mqtt", mqtt_service_state()).string("mqtt_error", mqtt_service_error());
   json.string("stream_token", stream_token).end_object();
   return send_json(request, text.get(), json);
+}
+
+esp_err_t metrics_handler(httpd_req_t *request)
+{
+  if (!authorize(request)) return ESP_OK;
+  if (!device_settings_get().metrics)
+    return httpd_resp_send_err(request, HTTPD_404_NOT_FOUND, "Prometheus metrics are switched off");
+  heap_text text = allocate_text(METRICS_CAPACITY);
+  if (text == nullptr) return httpd_resp_send_500(request);
+  MetricsWriter metrics(text.get(), METRICS_CAPACITY);
+  write_health_metrics(metrics, health_read());
+  if (!metrics.ok()) return httpd_resp_send_500(request);
+  httpd_resp_set_type(request, "text/plain; version=0.0.4");
+  httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+  return httpd_resp_send(request, text.get(), metrics.length());
+}
+
+// For programs that have to trust this camera, such as Prometheus.
+esp_err_t certificate_handler(httpd_req_t *request)
+{
+  if (!authorize(request)) return ESP_OK;
+  httpd_resp_set_type(request, "application/x-pem-file");
+  httpd_resp_set_hdr(request, "Content-Disposition", "attachment; filename=\"eagleeye.pem\"");
+  httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(request, tls_identity_certificate());
 }
 
 esp_err_t logs_handler(httpd_req_t *request)
@@ -409,7 +395,9 @@ esp_err_t clips_handler(httpd_req_t *request)
       form_value(query, "before", text, sizeof(text)) && !parse_u32(text, 1, UINT32_MAX, before))
     return bad_request(request, "Invalid clip number");
   sd_clip_t clips[CLIP_PAGE];
-  const size_t count = sd_recording_list(before, clips, CLIP_PAGE);
+  size_t count = 0;
+  if (!sd_recording_list(before, clips, CLIP_PAGE, count))
+    return httpd_resp_send_err(request, HTTPD_500_INTERNAL_SERVER_ERROR, "The SD card cannot be read");
   constexpr size_t CAPACITY = 64 + CLIP_PAGE * 64;
   heap_text reply = allocate_text(CAPACITY);
   if (reply == nullptr) return httpd_resp_send_500(request);
@@ -448,6 +436,7 @@ esp_err_t settings_get_handler(httpd_req_t *request)
       .integer("fps_min", MIN_STREAM_FPS)
       .integer("fps_max", MAX_STREAM_FPS)
       .boolean("lan", settings.lan_stream)
+      .boolean("metrics", settings.metrics)
       .integer("lan_port", LAN_STREAM_PORT)
       .string("stream_user", STREAM_USER)
       .string("stream_password", password)
@@ -458,17 +447,21 @@ esp_err_t settings_get_handler(httpd_req_t *request)
   return send_json(request, text, json);
 }
 
+bool has_field(const char *body, const char *key)
+{
+  const size_t length = strlen(key);
+  for (const char *found = strstr(body, key); found != nullptr; found = strstr(found + 1, key))
+    if ((found == body || found[-1] == '&') && found[length] == '=') return true;
+  return false;
+}
+
 // Updates value if key is present. False if it is present but not valid.
 bool take_setting(const char *body, const char *key, uint32_t minimum, uint32_t maximum, uint32_t &value)
 {
   char text[12];
   if (!form_value(body, key, text, sizeof(text)))
   {
-    // Absent is fine; present but undecodable is not.
-    const size_t length = strlen(key);
-    for (const char *found = strstr(body, key); found != nullptr; found = strstr(found + 1, key))
-      if ((found == body || found[-1] == '&') && found[length] == '=') return false;
-    return true;
+    return !has_field(body, key); // absent is fine; present but undecodable is not
   }
   return parse_u32(text, minimum, maximum, value);
 }
@@ -483,11 +476,13 @@ esp_err_t settings_post_handler(httpd_req_t *request)
   camera_service_resolutions(&resolutions);
   uint32_t resolution = before.resolution, quality = before.jpeg_quality, fps = before.stream_fps;
   uint32_t lan = before.lan_stream, led = static_cast<uint32_t>(before.led_mode), level = before.led_brightness;
+  uint32_t metrics = before.metrics;
   uint32_t new_password = 0;
   if (!take_setting(body, "resolution", 0, resolutions - 1, resolution) ||
       !take_setting(body, "quality", MIN_JPEG_QUALITY, MAX_JPEG_QUALITY, quality) ||
       !take_setting(body, "fps", MIN_STREAM_FPS, MAX_STREAM_FPS, fps) ||
-      !take_setting(body, "lan", 0, 1, lan) || !take_setting(body, "led", 0, 2, led) ||
+      !take_setting(body, "lan", 0, 1, lan) || !take_setting(body, "metrics", 0, 1, metrics) ||
+      !take_setting(body, "led", 0, 2, led) ||
       !take_setting(body, "led_level", 1, 255, level) || !take_setting(body, "new_password", 0, 1, new_password))
     return bad_request(request, "A setting is out of range");
 
@@ -496,6 +491,7 @@ esp_err_t settings_post_handler(httpd_req_t *request)
   after.jpeg_quality = static_cast<uint8_t>(quality);
   after.stream_fps = static_cast<uint8_t>(fps);
   after.lan_stream = lan != 0;
+  after.metrics = metrics != 0;
   after.led_mode = static_cast<led_mode_t>(led);
   after.led_brightness = static_cast<uint8_t>(level);
   esp_err_t result = device_settings_save(after);
@@ -519,6 +515,70 @@ esp_err_t settings_post_handler(httpd_req_t *request)
     return httpd_resp_sendstr(request, esp_err_to_name(result));
   }
   return settings_get_handler(request);
+}
+
+esp_err_t mqtt_get_handler(httpd_req_t *request)
+{
+  if (!authorize(request)) return ESP_OK;
+  mqtt_settings_t settings = mqtt_service_settings();
+  const bool have_password = settings.password[0] != '\0';
+  memset(settings.password, 0, sizeof(settings.password));
+  char text[768];
+  JsonWriter json(text, sizeof(text));
+  json.begin_object()
+      .boolean("enabled", settings.enabled)
+      .string("url", settings.url)
+      .string("user", settings.user)
+      .boolean("password_set", have_password)
+      .boolean("ca_set", mqtt_service_has_ca())
+      .string("name", settings.name)
+      .integer("interval", settings.interval_s)
+      .integer("interval_min", MIN_MQTT_INTERVAL_S)
+      .integer("interval_max", MAX_MQTT_INTERVAL_S)
+      .string("state", mqtt_service_state())
+      .string("error", mqtt_service_error())
+      .end_object();
+  return send_json(request, text, json);
+}
+
+// Updates value if key is present. False if it is present but does not fit.
+bool take_text(const char *body, const char *key, char *value, size_t capacity)
+{
+  return !has_field(body, key) || form_value(body, key, value, capacity);
+}
+
+// What the form leaves out stays as it is. So the page can send everything
+// else without knowing the password.
+esp_err_t mqtt_post_handler(httpd_req_t *request)
+{
+  if (!authorize_change(request)) return ESP_OK;
+  heap_text body = allocate_text(MQTT_FORM_CAPACITY);
+  heap_text ca = allocate_text(MQTT_CA_CAPACITY);
+  if (body == nullptr || ca == nullptr) return httpd_resp_send_500(request);
+  if (!read_form(request, body.get(), MQTT_FORM_CAPACITY)) return ESP_OK;
+  mqtt_settings_t settings = mqtt_service_settings();
+  uint32_t enabled = settings.enabled;
+  const bool new_ca = has_field(body.get(), "ca");
+  const bool valid = take_setting(body.get(), "enabled", 0, 1, enabled) &&
+                     take_setting(body.get(), "interval", MIN_MQTT_INTERVAL_S, MAX_MQTT_INTERVAL_S, settings.interval_s) &&
+                     take_text(body.get(), "url", settings.url, sizeof(settings.url)) &&
+                     take_text(body.get(), "user", settings.user, sizeof(settings.user)) &&
+                     take_text(body.get(), "password", settings.password, sizeof(settings.password)) &&
+                     take_text(body.get(), "name", settings.name, sizeof(settings.name)) &&
+                     (!new_ca || form_value(body.get(), "ca", ca.get(), MQTT_CA_CAPACITY));
+  memset(body.get(), 0, MQTT_FORM_CAPACITY);
+  settings.enabled = enabled != 0;
+  if (settings.user[0] == '\0') settings.password[0] = '\0'; // no user, no password
+  const char *reason = "A setting is too long or out of range";
+  const esp_err_t result = valid ? mqtt_service_save(settings, new_ca ? ca.get() : nullptr, reason) : ESP_ERR_INVALID_ARG;
+  memset(settings.password, 0, sizeof(settings.password));
+  if (result != ESP_OK && reason != nullptr) return bad_request(request, reason);
+  if (result != ESP_OK)
+  {
+    httpd_resp_set_status(request, "500 Internal Server Error");
+    return httpd_resp_sendstr(request, esp_err_to_name(result));
+  }
+  return mqtt_get_handler(request);
 }
 
 // The camera cannot reach a time server (its WAN route is blocked), so the
@@ -659,7 +719,7 @@ esp_err_t app_httpd_start(const char *password)
   httpd_config_t web_config = HTTPD_DEFAULT_CONFIG();
   web_config.server_port = 443;
   web_config.ctrl_port = ESP_HTTPD_DEF_CTRL_PORT + 2;
-  web_config.max_uri_handlers = 20;
+  web_config.max_uri_handlers = 24;
   web_config.max_open_sockets = MAX_CONSOLE_STREAMS + 3;
   web_config.lru_purge_enable = true; // idle keep-alive connections make way for new ones
   web_config.stack_size = 12288;
@@ -675,10 +735,14 @@ esp_err_t app_httpd_start(const char *password)
   const httpd_uri_t web_routes[] = {
       {.uri = "/", .method = HTTP_GET, .handler = index_handler, .user_ctx = nullptr},
       {.uri = "/stats", .method = HTTP_GET, .handler = stats_handler, .user_ctx = nullptr},
+      {.uri = "/metrics", .method = HTTP_GET, .handler = metrics_handler, .user_ctx = nullptr},
+      {.uri = "/certificate.pem", .method = HTTP_GET, .handler = certificate_handler, .user_ctx = nullptr},
       {.uri = "/capture", .method = HTTP_GET, .handler = snapshot_handler, .user_ctx = nullptr},
       {.uri = "/snapshot.jpg", .method = HTTP_GET, .handler = snapshot_handler, .user_ctx = nullptr},
       {.uri = "/settings", .method = HTTP_GET, .handler = settings_get_handler, .user_ctx = nullptr},
       {.uri = "/settings", .method = HTTP_POST, .handler = settings_post_handler, .user_ctx = nullptr},
+      {.uri = "/mqtt", .method = HTTP_GET, .handler = mqtt_get_handler, .user_ctx = nullptr},
+      {.uri = "/mqtt", .method = HTTP_POST, .handler = mqtt_post_handler, .user_ctx = nullptr},
       {.uri = "/time", .method = HTTP_POST, .handler = time_handler, .user_ctx = nullptr},
       {.uri = "/clips", .method = HTTP_GET, .handler = clips_handler, .user_ctx = nullptr},
       {.uri = "/format", .method = HTTP_POST, .handler = format_handler, .user_ctx = nullptr},

@@ -23,13 +23,24 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 1.4.4
+  espressif/mqtt:
+    component_hash: ffe3c2866ca7c7db72b93ce6103026036ad21f6fa6efe03ae68d054f2cc4e18d
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.3'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.2.0
   idf:
     source:
       type: idf
     version: 6.1.1
 direct_dependencies:
 - espressif/esp-tflite-micro
+- espressif/mqtt
 - idf
-manifest_hash: 42e284c2c99a869f4591ce6cf05c28b10d4a9c86208976ea9c4695edfd76c9ed
+manifest_hash: 38b5b31c016d63e67f0643494385598678a090d784911b86128b0baccc8205a3
 target: esp32
 version: 3.0.0

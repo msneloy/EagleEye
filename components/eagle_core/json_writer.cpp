@@ -106,6 +106,16 @@ JsonWriter &JsonWriter::integer(const char *key, int64_t value)
   return *this;
 }
 
+JsonWriter &JsonWriter::tenths(const char *key, int64_t value)
+{
+  start_value(key);
+  const uint64_t magnitude = value < 0 ? 0 - static_cast<uint64_t>(value) : static_cast<uint64_t>(value);
+  char text[24];
+  snprintf(text, sizeof(text), "%s%" PRIu64 ".%" PRIu64, value < 0 ? "-" : "", magnitude / 10, magnitude % 10);
+  raw(text);
+  return *this;
+}
+
 JsonWriter &JsonWriter::boolean(const char *key, bool value)
 {
   start_value(key);

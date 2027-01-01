@@ -215,3 +215,5 @@ esp_err_t tls_identity_load(const unsigned char **certificate, size_t *certifica
   *private_key_size = private_key_length;
   return ESP_OK;
 }
+
+const char *tls_identity_certificate() { return reinterpret_cast<const char *>(certificate_pem); }

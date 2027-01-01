@@ -17,7 +17,9 @@ the board measured. Nothing in the picture is detected by the camera. Stills:
 [1920x1080](docs/images/dashboard-1920x1080.png),
 [1280x720](docs/images/dashboard-1280x720.png).*
 
-To use the camera with Frigate, see [docs/frigate.md](docs/frigate.md).
+To use the camera with Frigate, see [docs/frigate.md](docs/frigate.md). To watch its
+health with Prometheus, Grafana or Home Assistant, see
+[docs/monitoring.md](docs/monitoring.md).
 
 ## Current capabilities and limits
 
@@ -44,6 +46,9 @@ To use the camera with Frigate, see [docs/frigate.md](docs/frigate.md).
 - Hostname `eagleeye-cam`; the station IP is logged after connection and the
   fallback AP is available at `192.168.4.1`.
 - GPIO 4 controls the onboard white flash LED: connection indicator, off, or on.
+- Health numbers for [Prometheus](docs/monitoring.md) at `/metrics`, behind the
+  console login, and over MQTT with Home Assistant discovery. Both are off by
+  default. `monitoring/` has a complete setup with alerts and a Grafana dashboard.
 - Espressif TensorFlow Lite Micro is included and linked as the ML foundation.
   There is no model and no inference: the camera detects nothing by itself.
   Frigate can, on another computer.
@@ -235,6 +240,7 @@ ESP-IDF 6.1.1 framework package. Project-level components include:
 - Espressif `esp32-camera` v2.2.0 in `components/esp32-camera`.
 - Espressif `esp_jpeg` v1.3.2 in `components/esp_jpeg`.
 - Espressif `esp-tflite-micro` v1.4.4, declared in `main/idf_component.yml`.
+- Espressif `mqtt` (ESP-MQTT) v1.2.0, declared in the same file.
 
 No PlatformIO library-registry dependencies are required. PlatformIO still
 downloads and manages the ESP-IDF framework, compiler, CMake/Ninja, and upload
@@ -265,6 +271,9 @@ a second TLS listener on another port:
 | --- | --- |
 | `/` | Dashboard |
 | `/stats` | Per-core and average CPU load, Wi-Fi, temperature, memory, camera, and storage telemetry JSON |
+| `/metrics` | Health numbers in the Prometheus text format. Only while switched on |
+| `/certificate.pem` | The camera's certificate, for programs that have to trust it |
+| `/mqtt` | MQTT settings and state as JSON, without the password; `POST` changes them |
 | `/logs` | Recent device log entries as JSON |
 | `/logs.txt` | Recent device log entries as text |
 | `/ota-status` | Running and next OTA partition state |
@@ -400,3 +409,16 @@ Linux normally supplies USB serial drivers in the kernel. If the adapter does
 not appear, identify its USB-UART chip (commonly CH340 or CP210x) and install
 the matching driver for the host OS. This host detects a CH340 adapter at
 `/dev/ttyUSB0`; whether it is wired to the camera board must be confirmed.
+
+### The camera stays dead after it gets power
+
+On a programmer board whose USB chip drives GPIO0, the ESP32-CAM can start in
+download mode instead of running the firmware: no Wi-Fi, and nothing on the serial
+line. The chip reads GPIO0 once, at power-up, and the USB chip can still be holding
+it low then. This was measured on a board with a CH340: after such a start the
+chip's strapping register showed GPIO0 low, and GPIO0 followed the CH340's DTR line.
+The firmware cannot prevent it, because it has not started yet.
+
+Press the reset button on the ESP32-CAM to start it. For permanent use, take the
+camera off the programmer and power it through its 5V and GND pins, so that nothing
+is connected to GPIO0. That setup has not been tested here.

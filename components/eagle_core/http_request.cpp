@@ -71,11 +71,10 @@ bool basic_auth_matches(const char *header, const char *user, const char *passwo
   return matches;
 }
 
-bool decode_form_value(const char *encoded, char *decoded, size_t capacity)
+static bool decode(const char *encoded, size_t encoded_length, char *decoded, size_t capacity)
 {
-  if (encoded == nullptr || decoded == nullptr || capacity == 0) return false;
+  if (decoded == nullptr || capacity == 0) return false;
   size_t output = 0;
-  const size_t encoded_length = strlen(encoded);
   for (size_t i = 0; i < encoded_length; ++i)
   {
     char value = encoded[i];
@@ -97,6 +96,11 @@ bool decode_form_value(const char *encoded, char *decoded, size_t capacity)
   return true;
 }
 
+bool decode_form_value(const char *encoded, char *decoded, size_t capacity)
+{
+  return encoded != nullptr && decode(encoded, strlen(encoded), decoded, capacity);
+}
+
 bool form_value(const char *body, const char *key, char *decoded, size_t capacity)
 {
   if (body == nullptr || key == nullptr || key[0] == '\0') return false;
@@ -107,16 +111,7 @@ bool form_value(const char *body, const char *key, char *decoded, size_t capacit
     const char *end = strchr(field, '&');
     const size_t length = end == nullptr ? strlen(field) : static_cast<size_t>(end - field);
     if (length > key_length && field[key_length] == '=' && strncmp(field, key, key_length) == 0)
-    {
-      char encoded[256];
-      const size_t value_length = length - key_length - 1;
-      if (value_length >= sizeof(encoded)) return false;
-      memcpy(encoded, field + key_length + 1, value_length);
-      encoded[value_length] = '\0';
-      const bool okay = decode_form_value(encoded, decoded, capacity);
-      memset(encoded, 0, sizeof(encoded));
-      return okay;
-    }
+      return decode(field + key_length + 1, length - key_length - 1, decoded, capacity);
     if (end == nullptr) return false;
     field = end + 1;
   }

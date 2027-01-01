@@ -21,6 +21,9 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 CONFIG_ESP_SYSTEM_PANIC_PRINT_REBOOT=y
 CONFIG_FREERTOS_GENERATE_RUN_TIME_STATS=y
 CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER=y
+# 32 bits of microseconds wrap after 71 minutes, and /metrics promises counters
+# that only go up.
+CONFIG_FREERTOS_RUN_TIME_COUNTER_TYPE_U64=y
 CONFIG_LWIP_IPV6=n
 
 # TLS buffers (about 20 KB per connection) live in PSRAM. Internal RAM could
@@ -46,3 +49,10 @@ CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4
 # (250 / 1500) froze the picture for 1.5 s after each lost last packet.
 CONFIG_LWIP_TCP_TMR_INTERVAL=100
 CONFIG_LWIP_TCP_RTO_TIME=400
+
+# MQTT: its task stack (6 KB) and buffers go to PSRAM, so that switching it on
+# costs next to no internal RAM. Code on that stack must not touch flash or NVS.
+CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
+CONFIG_MQTT_TASK_STACK_ON_EXTERNAL_MEMORY=y
+CONFIG_MQTT_BUFFERS_ON_EXTERNAL_MEMORY=y
+CONFIG_MQTT_TRANSPORT_WEBSOCKET=n
